@@ -18,7 +18,9 @@ body{font:15px/1.4 system-ui,sans-serif;color:#14213d;overflow:hidden}
 #banner{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:10px;right:10px;max-width:540px;margin:auto;z-index:5;background:#111;color:#fff;border-radius:14px;padding:10px 16px;display:none;align-items:center;gap:14px;box-shadow:0 4px 16px #0006}
 #bArrow{font-size:38px;line-height:1}#bDist{font-size:22px;font-weight:700;display:block}#bName{color:#33ccff;font-size:17px}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0003;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));max-width:560px;margin:auto}
-#street{font-weight:700;font-size:17px;margin:0}
+#street{font-weight:700;font-size:17px;margin:0;padding-right:150px;min-height:34px}
+#acct{position:absolute;top:10px;right:12px;font-size:14px;padding:6px 10px;max-width:145px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.walking #acct{display:none}body.walking #street{padding-right:0}
 #acc{font-weight:400;font-size:12px;color:#c77700;margin-left:6px}
 #msg{margin:2px 0 8px;color:#5d6b80;font-size:13px;min-height:2.6em}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
@@ -32,6 +34,7 @@ body.walking #sheet{padding-top:8px}body.walking #street{font-size:15px}body.wal
 #ov{display:none}body.walking #ov{display:block;padding:8px}
 #rc{display:none;position:fixed;right:14px;z-index:6;background:#fff;font-weight:600;box-shadow:0 3px 12px #0004;border-color:#fff}
 body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
+#legal{margin:0;font-size:12px;text-align:right}#legal a{color:#8a94a6}body.walking #legal{display:none}
 .stats{display:flex;gap:16px;margin-bottom:8px}.stats b{display:block;font-size:18px}.stats span{font-size:12px;color:#5d6b80}
 </style>
 </head>
@@ -40,7 +43,7 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 <div id="banner"><span id="bArrow">↑</span><div><b id="bDist">–</b><span id="bName"></span></div></div>
 <button id="rc">◎ Recentrer</button>
 <div id="sheet">
-  <p id="street">Localisation en cours…<span id="acc"></span></p>
+  <button id="acct">☁ Se connecter</button><p id="street">Localisation en cours…<span id="acc"></span></p>
   <p id="msg">Autorise la position, ou touche la carte pour choisir ton départ.</p>
   <div class="stats"><div><b id="sD">–</b><span>distance</span></div><div><b id="sT">–</b><span>durée</span></div><div><b id="sN">–</b><span>rues nouvelles</span></div><div><b id="sV">–</b><span>chemins piétons</span></div></div>
   <div class="row" id="opts">
@@ -49,6 +52,7 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
     <button id="loc">Ma position</button>
   </div>
   <div class="row"><button class="p" id="gen">Proposer une balade</button><button id="ov">Vue d’ensemble</button><button id="go" disabled>Démarrer</button><button id="reset">Effacer l’historique</button></div>
+  <p id="legal"><a href="confidentialite.html">Confidentialité</a></p>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
@@ -58,8 +62,15 @@ let pos=null,gps=null,acc=999,manual=false,walking=false,first=true,cur=null,gc=
 let P=[],OID=[],E=[],adj=[],comp=null,mainC=0,GRID=new Map(),kx=.66,loading=null;
 // Historique : UNIQUEMENT les rues réellement parcourues pendant une balade menée jusqu'à l'arrivée.
 // (nouvelle clé : l'ancien historique marquait aussi les rues simplement croisées, il est ignoré)
-let seen=new Set(LS("derive-walked")||[]),sv=0;
-const saveSeen=()=>LS("derive-walked",[...seen]);
+// ⚙️ Identifiant client Google (console Google Cloud). Tant qu'il n'est pas renseigné, la synchro est désactivée.
+const GCID="COLLE-TON-IDENTIFIANT-CLIENT-ICI";
+// Historique : la liste des balades terminées, chacune avec les rues réellement parcourues.
+// Il est gardé sur l'appareil et, si l'utilisateur se connecte, dans un dossier caché de SON Google Drive.
+let store=LS("sway-data");
+if(!store){store={resetAt:0,walks:[]};const old=LS("derive-walked");if(old&&old.length)store.walks.push({id:"local-"+Date.now(),t:Date.now(),km:0,k:old})}
+let seen=new Set(),sv=0;
+function recompute(){seen=new Set();store.walks.forEach(w=>w.k.forEach(k=>seen.add(k)))}recompute();
+function saveStore(dirty){LS("sway-data",store);if(dirty)LS("sway-dirty",1)}
 let walk=null; // balade en cours : {ri, along, plan, done:Set, cov:Map, off, lastP}
 
 // ---------- Style de carte façon Waze (tuiles vectorielles OpenFreeMap, données OSM) ----------
@@ -303,7 +314,9 @@ function setPos(p,h,a){const prev=pos;pos=p;if(a!=null)acc=a;LS("derive-last",p)
 function startWalk(){if(!cur)return;manual=false;walking=true;document.body.classList.add("walking");walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos};saveT=0;
   if(gps)setPos(gps,null,acc);wake(true);$("go").textContent="Abandonner";$("go").className="stop";$("gen").disabled=true;$("banner").style.display="flex";nav();startCam()}
 function finish(saved){walking=false;follow=true;$("rc").style.display="none";map.setPadding({top:0,bottom:0,left:0,right:0});document.body.classList.remove("walking");wake(false);$("go").textContent="Démarrer";$("go").className="";$("gen").disabled=false;$("banner").style.display="none";
-  if(saved){let n=0;walk.done.forEach(e=>{if(!seen.has(E[e].k)){seen.add(E[e].k);n+=E[e].len}});saveSeen();sv++;refreshSeen();
+  if(saved){let n=0,km=0;const ks=new Set();walk.done.forEach(e=>{const k=E[e].k;if(ks.has(k))return;ks.add(k);km+=E[e].len;if(!seen.has(k))n+=E[e].len});
+    store.walks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:Date.now(),km:+(km/1000).toFixed(2),k:[...ks]});
+    saveStore(true);recompute();sv++;refreshSeen();setTimeout(sync,500);
     msg("Balade terminée, bravo ! "+(n/1000).toFixed(1)+" km de rues ajoutés à ton historique (en orange).")}
   else msg("Balade abandonnée : les rues de cette balade ne sont pas enregistrées.");
   walk=null;refreshWalk();LS("derive-walk",null);show(null);map.easeTo({pitch:45,bearing:0,zoom:16,duration:800});soon()}
@@ -373,7 +386,57 @@ $("dur").onchange=$("pace").onchange=()=>{ready=null;failKey="";if(pos)ensure().
 $("go").onclick=()=>{if(!walking){startWalk();return}
   if(confirm("Abandonner la balade ? Les rues de cette balade ne seront pas enregistrées dans ton historique."))finish(false)};
 $("ov").onclick=overview;$("rc").onclick=startCam;
-$("reset").onclick=()=>{if(walking||!confirm("Effacer tout l’historique des rues parcourues ?"))return;ready=null;failKey="";seen=new Set();saveSeen();sv++;refreshSeen();show(null);msg("Historique effacé.");soon()};
+$("reset").onclick=()=>{if(walking||!confirm("Effacer tout l’historique des rues parcourues ?"))return;ready=null;failKey="";store={resetAt:Date.now(),walks:[]};saveStore(true);recompute();sv++;refreshSeen();show(null);sync();msg("Historique effacé.");soon()};
+// ---------- Compte Google + synchronisation dans le Google Drive de chaque utilisateur ----------
+// Connexion par redirection (fiable sur téléphone, même depuis l'icône de l'écran d'accueil sur Android).
+// Permission demandée : drive.appdata = uniquement un dossier caché réservé à l'appli, rien d'autre du Drive.
+const SCOPE="https://www.googleapis.com/auth/drive.appdata email",REDIR=location.origin+location.pathname.replace(/index\.html$/,"");
+let tok=LS("sway-tok"),syncing=false,syncErr=false;
+const tokOK=()=>tok&&tok.exp>Date.now();
+const signed=()=>!!LS("sway-signed");
+(function readRedirect(){const h=location.hash;if(!/access_token=|error=/.test(h))return;const q=new URLSearchParams(h.slice(1));
+  if(q.get("access_token")&&q.get("state")==LS("sway-st")){tok={t:q.get("access_token"),exp:Date.now()+(+(q.get("expires_in")||3600)-60)*1000};LS("sway-tok",tok);LS("sway-signed",1)}
+  else if(q.get("error"))setTimeout(()=>msg("Connexion Google annulée."),500);
+  LS("sway-st",null);try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}})();
+function signIn(){if(walking)return;
+  if(/COLLE-TON/.test(GCID)){msg("La synchronisation n’est pas encore configurée (identifiant Google manquant).");return}
+  const st=Math.random().toString(36).slice(2)+Date.now().toString(36);LS("sway-st",st);
+  const q=new URLSearchParams({client_id:GCID,redirect_uri:REDIR,response_type:"token",scope:SCOPE,state:st,include_granted_scopes:"true"});
+  const em=LS("sway-email");if(em)q.set("login_hint",em);
+  msg("Connexion à Google…");location.href="https://accounts.google.com/o/oauth2/v2/auth?"+q}
+function signOut(){const t=tok&&tok.t;tok=null;["sway-tok","sway-signed","sway-email"].forEach(k=>LS(k,null));
+  if(t)fetch("https://oauth2.googleapis.com/revoke?token="+encodeURIComponent(t),{method:"POST"}).catch(()=>{});
+  setAcct();msg("Déconnecté. Ton historique reste sur cet appareil.")}
+function setAcct(){const b=$("acct"),em=LS("sway-email");
+  if(!signed()){b.textContent="☁ Se connecter";b.title="Retrouver tes balades sur tous tes appareils";return}
+  if(syncing){b.textContent="☁ Synchro…";return}
+  if(!tokOK()){b.textContent="☁ Synchroniser";b.title="Toucher pour synchroniser avec ton Google Drive";return}
+  b.textContent=syncErr?"☁ ⚠ Réessayer":"☁ "+(em?em.split("@")[0]:"Connecté")+" ✓";b.title=em||""}
+async function gf(u,o){const r=await fetch(u,o);if(!r.ok)throw r.status;return r}
+function mergeData(a,b){const R=Math.max(a.resetAt||0,b.resetAt||0),m=new Map();
+  [...(a.walks||[]),...(b.walks||[])].forEach(w=>{if(w&&w.t>=R&&Array.isArray(w.k))m.set(w.id,w)});
+  return{resetAt:R,walks:[...m.values()].sort((x,y)=>x.t-y.t)}}
+let syncAgain=false;
+async function sync(){if(syncing){syncAgain=true;return}if(!signed()||!tokOK()){setAcct();return}
+  syncing=true;syncErr=false;setAcct();const H={Authorization:"Bearer "+tok.t};
+  try{if(!LS("sway-email")){try{const u=await (await gf("https://www.googleapis.com/oauth2/v3/userinfo",{headers:H})).json();if(u.email)LS("sway-email",u.email)}catch(e){}}
+    const l=await (await gf("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='sway-data.json'"),{headers:H})).json();
+    const id=l.files&&l.files[0]&&l.files[0].id;let remote={resetAt:0,walks:[]};
+    if(id)remote=await (await gf("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media",{headers:H})).json();
+    const before=seen.size;store=mergeData(store,remote);saveStore(false);recompute();
+    if(seen.size!=before||store.resetAt){sv++;ready=null;failKey="";refreshSeen();if(!walking)soon()}
+    const body=JSON.stringify({v:1,...store});
+    if(id)await gf("https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media",{method:"PATCH",headers:{...H,"Content-Type":"application/json"},body});
+    else{const fd=new FormData();fd.append("metadata",new Blob([JSON.stringify({name:"sway-data.json",parents:["appDataFolder"]})],{type:"application/json"}));
+      fd.append("file",new Blob([body],{type:"application/json"}));await gf("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",{method:"POST",headers:H,body:fd})}
+    LS("sway-dirty",null)}
+  catch(e){if(e==401||e==403){tok=null;LS("sway-tok",null)}else syncErr=true}
+  syncing=false;setAcct();if(syncAgain){syncAgain=false;sync()}}
+$("acct").onclick=()=>{if(!signed()||!tokOK()){signIn();return}
+  if(syncErr){sync();return}
+  const n=store.walks.length,km=store.walks.reduce((a,w)=>a+(w.km||0),0);
+  if(confirm("Connecté avec "+(LS("sway-email")||"Google")+".\n"+n+" balade"+(n>1?"s":"")+" · "+km.toFixed(1)+" km enregistrés dans ton Google Drive.\n\nSe déconnecter de cet appareil ?"))signOut()};
+setAcct();sync();
 // Démarrage : on charge tout de suite les rues autour de la dernière position connue, sans attendre le GPS
 if(last){pos=last;ensure().then(afterLoad).catch(()=>{})}
 </script>
