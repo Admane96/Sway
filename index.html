@@ -390,7 +390,7 @@ $("reset").onclick=()=>{if(walking||!confirm("Effacer tout l’historique des ru
 // ---------- Compte Google + synchronisation dans le Google Drive de chaque utilisateur ----------
 // Connexion par redirection (fiable sur téléphone, même depuis l'icône de l'écran d'accueil sur Android).
 // Permission demandée : drive.appdata = uniquement un dossier caché réservé à l'appli, rien d'autre du Drive.
-const SCOPE="https://www.googleapis.com/auth/drive.appdata email",REDIR=location.hostname=="admane96.github.io"?"https://admane96.github.io/Sway/":location.origin+location.pathname.replace(/index\.html$/,""); // adresse fixe : identique à celle déclarée chez Google, même si la page est ouverte en /sway/ ou /Sway/index.html
+const SCOPE="https://www.googleapis.com/auth/drive.appdata email",REDIR=location.origin+(/^\/sway\//i.test(location.pathname)?"/Sway/":location.pathname.replace(/index\.html$/,"")); // adresse réelle du site (amineadmane.fr/Sway/), toujours écrite avec le S majuscule déclaré chez Google
 let tok=LS("sway-tok"),syncing=false,syncErr=false;
 const tokOK=()=>tok&&tok.exp>Date.now();
 const signed=()=>!!LS("sway-signed");
