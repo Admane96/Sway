@@ -365,7 +365,7 @@ function setPos(p,h,a){const prev=pos;pos=p;if(a!=null)acc=a;LS("derive-last",p)
   if(walking&&cur){if(walk.paused)return; // en pause : rien n'est compté
     track(p,acc);if(walking){nav();refreshWalk();saveWalk();nearPoi(p)}return}
   if(E.length&&!loading){if(gc&&dist(gc,p)+needR()*.8>gR)ensure().then(r=>{if(r)soon()}).catch(()=>{});else if(!okReady(ready))soon()}}
-function startWalk(){if(!cur)return;manual=false;walking=true;document.body.classList.add("walking");ann=new Set();say("C’est parti pour "+kmTxt(cur.total)+", environ "+Math.round(cur.total/(+$("pace").value*1000/60))+" minutes.",true);walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos,start:Date.now(),pausedMs:0,paused:false};saveT=0;$("pause").textContent="⏸ Pause";
+function startWalk(){if(!cur)return;nvUnlock();if(VOICE!="off"&&nvOn(VOICE))nvInit(VOICE).catch(()=>{});manual=false;walking=true;document.body.classList.add("walking");ann=new Set();say("C’est parti pour "+kmTxt(cur.total)+", environ "+Math.round(cur.total/(+$("pace").value*1000/60))+" minutes.",true);walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos,start:Date.now(),pausedMs:0,paused:false};saveT=0;$("pause").textContent="⏸ Pause";
   if(gps)setPos(gps,null,acc);wake(true);$("go").textContent="Abandonner";$("go").className="stop";$("gen").disabled=true;$("banner").style.display="flex";nav();startCam()}
 function finish(saved){if(walk&&walk.paused)togglePause();walking=false;follow=true;$("rc").style.display="none";map.setPadding({top:0,bottom:0,left:0,right:0});document.body.classList.remove("walking");wake(false);$("go").textContent="Démarrer";$("go").className="";$("gen").disabled=false;$("banner").style.display="none";
   if(saved){let n=0,km=0;const ks=new Set();walk.done.forEach(e=>{const k=E[e].k;if(ks.has(k))return;ks.add(k);km+=E[e].len;if(!seen.has(k))n+=E[e].len});
@@ -467,29 +467,93 @@ function pickVoice(g){const fr=voices.slice().sort((a,b)=>vq(b)-vq(a)),re=g=="m"
   return{v,pitch:g=="m"?.85:1,q:v?vq(v):0,adj:g=="m"}}
 const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform=="MacIntel"&&navigator.maxTouchPoints>1),isAndroid=/Android/i.test(navigator.userAgent);
 const kmTxt=m=>m>=1000?(Math.round(m/100)/10).toString().replace(".",",")+" kilomètre"+(m>=2000?"s":""):(Math.round(m/10)*10)+" mètres";
-function say(t,urgent){if(VOICE=="off"||!SS)return;try{if(urgent)SS.cancel();const u=new SpeechSynthesisUtterance(t),c=pickVoice(VOICE);
+function sysSay(t,urgent){if(!SS)return;try{if(urgent)SS.cancel();const u=new SpeechSynthesisUtterance(t),c=pickVoice(VOICE);
   u.lang=c.v?c.v.lang:"fr-FR";if(c.v)u.voice=c.v;u.pitch=c.pitch;u.rate=1;u.volume=1;SS.speak(u)}catch(e){}}
+function say(t,urgent){if(VOICE=="off")return;if(nvOn(VOICE))nvSay(VOICE,t,urgent).catch(()=>sysSay(t,urgent));else sysSay(t,urgent)}
 function dirTxt(x){const a=Math.abs(x);return a>150?"fais demi-tour":(a<60?"tourne légèrement ":"tourne ")+(x>0?"à droite":"à gauche")}
 function voiceNav(tk,t,d,nm,rem){if(!walk||walk.paused)return;
   if(t!==null&&tk>=0){const st=nm?", "+nm:"";
-    if(d<=70&&d>28&&!ann.has("f"+tk)){ann.add("f"+tk);say("Dans "+(Math.round(d/10)*10)+" mètres, "+dirTxt(t)+st+".")}
-    else if(d<=22&&!ann.has("n"+tk)){ann.add("n"+tk);ann.add("f"+tk);say(dirTxt(t).replace(/^./,c=>c.toUpperCase())+st+".",true)}}
+    const far="Dans 50 mètres, "+dirTxt(t)+st+".",near=dirTxt(t).replace(/^./,c=>c.toUpperCase())+st+".";
+    if(d<=250&&!ann.has("p"+tk)){ann.add("p"+tk);nvPrep(far);nvPrep(near)} // préparation à l'avance
+    if(d<=60&&d>28&&!ann.has("f"+tk)){ann.add("f"+tk);say(far)}
+    else if(d<=22&&!ann.has("n"+tk)){ann.add("n"+tk);ann.add("f"+tk);say(near,true)}}
   if(rem<=200&&rem>60&&!ann.has("end")){ann.add("end");say("Plus que "+kmTxt(rem)+" avant l’arrivée.")}}
 function setMute(){$("mute").textContent=VOICE=="off"?"🔇":"🔊";$("mVoice").textContent="🔊 Guidage vocal : "+(VOICE=="off"?"désactivé":VOICE=="m"?"voix masculine":"voix féminine")}
 function setVoice(g){if(g!="off"){VLAST=g;LS("sway-voice-last",g)}VOICE=g;LS("sway-voice",g);setMute()}
 $("mute").onclick=()=>{setVoice(VOICE=="off"?VLAST:"off");if(VOICE!="off")say("Guidage vocal activé.",true);else if(SS)SS.cancel()};
-function voicePanel(){const o=(g,t,sub)=>'<button class="opt'+(VOICE==g?" on":"")+'" data-g="'+g+'"><span style="font-size:24px">'+t.split(" ")[0]+'</span><span>'+t.slice(t.indexOf(" ")+1)+'<small>'+sub+'</small></span></button>';
-  const nm=g=>{const c=pickVoice(g);if(!c.v)return"voix du téléphone";return c.v.name+(c.adj?" · pas de vraie voix masculine installée, voix ajustée":"")+(c.q>=5?" · ★ haute qualité":"")};
-  const best=Math.max(pickVoice("f").q,pickVoice("m").q);
-  const help=isIOS?'<h3>Pour une voix plus naturelle (iPhone)</h3><p class="empty">Ouvre <b>Réglages → Accessibilité → Contenu énoncé → Voix → Français</b>. Touche <b>Amélie</b> ou <b>Audrey</b> (voix féminines) et <b>Thomas</b> (voix masculine), puis télécharge la version <b>Premium</b> ou <b>Améliorée</b> (gratuit, en Wi-Fi). Ferme puis rouvre Sway : il choisit automatiquement la meilleure voix installée.</p>'
-    :isAndroid?'<h3>Pour une voix plus naturelle (Android)</h3><p class="empty">Ouvre <b>Paramètres → Système → Langues → Synthèse vocale</b> (ou cherche « synthèse vocale » dans les Paramètres). Choisis le moteur <b>Google</b>, touche ⚙ → <b>Installer les données vocales</b> → <b>Français (France)</b>, télécharge les voix proposées (gratuit), puis choisis la voix par défaut. Ferme puis rouvre Sway.</p>'
-    :'<h3>Pour une voix plus naturelle</h3><p class="empty">Sur ordinateur, les navigateurs Microsoft Edge (voix « Natural ») et Google Chrome (voix « Google ») ont les voix les plus naturelles.</p>';
-  openPanel("🔊 Guidage vocal",o("f","👩 Voix féminine",nm("f"))+o("m","👨 Voix masculine",nm("m"))+o("off","🔇 Désactivé","Aucune annonce pendant la balade")+
-    '<div class="row" style="margin-top:6px"><button class="p" id="vTest">▶ Écouter un exemple</button></div>'+
+// ---------- Voix naturelles (IA) : Siwis (femme) et Tom (homme), téléchargées une fois et générées sur le téléphone ----------
+// Modèles Piper (rhasspy). Siwis : SIWIS French Speech Synthesis Database, CC BY 4.0. Tom : jeu de données de Tjiho, AGPLv3.
+const NV={f:{name:"Siwis",path:"fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx"},m:{name:"Tom",path:"fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx"}};
+const NV_HF="https://huggingface.co/rhasspy/piper-voices/resolve/main/",NV_ORT="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/",
+  NV_PH="https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize";
+const nvSess={},nvCache=new Map(),nvBusy={};let nvPh=null,nvAudio=null,nvQ=Promise.resolve(),nvGen=0;
+const nvHave=g=>!!LS("sway-nv-"+g),nvOn=g=>(g=="f"||g=="m")&&nvHave(g)&&LS("sway-nv-use")!==0;
+const nvDB=()=>new Promise((ok,ko)=>{const r=indexedDB.open("sway-voices",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+async function nvGet(k){const d=await nvDB();return new Promise(ok=>{const q=d.transaction("f").objectStore("f").get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}
+async function nvPut(k,v){const d=await nvDB();return new Promise((ok,ko)=>{const t=d.transaction("f","readwrite");t.objectStore("f").put(v,k);t.oncomplete=ok;t.onerror=()=>ko(t.error)})}
+async function nvDel(k){const d=await nvDB();return new Promise(ok=>{const t=d.transaction("f","readwrite");t.objectStore("f").delete(k);t.oncomplete=ok;t.onerror=ok})}
+async function nvFetch(url,prog){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);const tot=+(r.headers.get("Content-Length")||0),rd=r.body&&r.body.getReader();
+  if(!rd)return await r.arrayBuffer();const parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;if(prog)prog(n,tot)}
+  const out=new Uint8Array(n);let o=0;parts.forEach(p=>{out.set(p,o);o+=p.length});return out.buffer}
+async function nvFile(key,url,prog){let b=await nvGet(key);if(b)return b;b=await nvFetch(url,prog);await nvPut(key,b);return b}
+const nvScript=src=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>ko(new Error("script "+src));document.head.appendChild(s)});
+// Téléchargement d'une voix (≈ 63 Mo) + du phonétiseur (≈ 19 Mo, commun aux deux voix)
+async function nvDownload(g,prog){const v=NV[g];let a=0,b=0,c=0;const P=()=>prog&&prog(a+b+c);
+  await Promise.all([nvFile(v.path,NV_HF+v.path,n=>{a=n;P()}),nvFile(v.path+".json",NV_HF+v.path+".json"),
+    nvFile("ph.wasm",NV_PH+".wasm",n=>{b=n;P()}),nvFile("ph.data",NV_PH+".data",n=>{c=n;P()})]);
+  LS("sway-nv-"+g,1);LS("sway-nv-use",1)}
+async function nvRemove(g){await nvDel(NV[g].path);await nvDel(NV[g].path+".json");delete nvSess[g];LS("sway-nv-"+g,null);nvCache.clear()}
+async function nvInit(g){if(nvSess[g])return nvSess[g];if(nvBusy[g])return nvBusy[g];
+  nvBusy[g]=(async()=>{if(!window.ort)await nvScript(NV_ORT+"ort.wasm.min.js");ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=NV_ORT;
+    if(!window.createPiperPhonemize)await nvScript(NV_PH+".js");
+    if(!nvPh){const w=await nvFile("ph.wasm",NV_PH+".wasm"),d=await nvFile("ph.data",NV_PH+".data");nvPh={w:URL.createObjectURL(new Blob([w])),d:URL.createObjectURL(new Blob([d]))}}
+    const v=NV[g],cfg=JSON.parse(new TextDecoder().decode(await nvFile(v.path+".json",NV_HF+v.path+".json"))),model=await nvFile(v.path,NV_HF+v.path);
+    const session=await ort.InferenceSession.create(model,{executionProviders:["wasm"]});nvSess[g]={session,cfg};return nvSess[g]})();
+  try{return await nvBusy[g]}finally{nvBusy[g]=null}}
+function nvPhonemes(text,voice){return new Promise((ok,ko)=>{const to=setTimeout(()=>ko(new Error("phonemize timeout")),15000);
+  createPiperPhonemize({print:l=>{try{clearTimeout(to);ok(JSON.parse(l).phoneme_ids)}catch(e){ko(e)}},printErr:()=>{},
+    locateFile:f=>f.endsWith(".wasm")?nvPh.w:f.endsWith(".data")?nvPh.d:f}).then(m=>m.callMain(["-l",voice,"--input",JSON.stringify([{text}]),"--espeak_data","/espeak-ng-data"])).catch(e=>{clearTimeout(to);ko(e)})})}
+function nvWav(pcm,sr){const n=pcm.length,v=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  for(let i=0,o=44;i<n;i++,o+=2){const x=Math.max(-1,Math.min(1,pcm[i]));v.setInt16(o,x<0?x*32768:x*32767,true)}return new Blob([v.buffer],{type:"audio/wav"})}
+async function nvSynth(g,text){const key=g+"|"+text;if(nvCache.has(key))return nvCache.get(key);
+  const p=(async()=>{const{session,cfg}=await nvInit(g),ids=await nvPhonemes(text,cfg.espeak.voice),inf=cfg.inference||{};
+    const feeds={input:new ort.Tensor("int64",BigInt64Array.from(ids.map(BigInt)),[1,ids.length]),input_lengths:new ort.Tensor("int64",BigInt64Array.from([BigInt(ids.length)]),[1]),
+      scales:new ort.Tensor("float32",Float32Array.from([inf.noise_scale??.667,inf.length_scale??1,inf.noise_w??.8]),[3])};
+    if(cfg.speaker_id_map&&Object.keys(cfg.speaker_id_map).length)feeds.sid=new ort.Tensor("int64",BigInt64Array.from([0n]),[1]);
+    const out=await session.run(feeds),pcm=(out.output||out[session.outputNames[0]]).data;return nvWav(pcm,cfg.audio.sample_rate)})();
+  nvCache.set(key,p);if(nvCache.size>60)nvCache.delete(nvCache.keys().next().value);p.catch(()=>nvCache.delete(key));return p}
+function nvPrep(text){if(VOICE!="off"&&nvOn(VOICE))nvSynth(VOICE,text).catch(()=>{})}
+// Lecture : un seul lecteur audio, débloqué au premier toucher (obligatoire sur iPhone)
+function nvUnlock(){try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
+  if(!nvAudio){nvAudio=new Audio();nvAudio.setAttribute("playsinline","")}
+  try{nvAudio.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";const p=nvAudio.play();if(p)p.catch(()=>{})}catch(e){}}
+document.addEventListener("click",()=>{if(!nvAudio)nvUnlock()},{once:false});
+function nvPlay(blob){return new Promise(ok=>{if(!nvAudio)nvUnlock();const u=URL.createObjectURL(blob);nvAudio.onended=nvAudio.onerror=()=>{URL.revokeObjectURL(u);ok()};
+  nvAudio.src=u;const p=nvAudio.play();if(p)p.catch(()=>{URL.revokeObjectURL(u);ok()})})}
+async function nvSay(g,text,urgent){const gen=urgent?++nvGen:nvGen,blob=nvSynth(g,text);
+  if(urgent){try{nvAudio&&nvAudio.pause()}catch(e){}nvQ=Promise.resolve()}
+  const b=await blob;nvQ=nvQ.then(()=>gen===nvGen?nvPlay(b):null);return nvQ}
+// préchargement de la voix choisie (en arrière-plan) + phrases fréquentes
+setTimeout(()=>{if(VOICE!="off"&&nvOn(VOICE))nvInit(VOICE).then(()=>["Itinéraire recalculé.","C’est reparti !","Balade en pause."].forEach(nvPrep)).catch(()=>{})},4000);
+
+function voicePanel(){const sysName=g=>{const c=pickVoice(g);return c.v?c.v.name+(c.adj?" (ajustée)":""):"voix du téléphone"};
+  const st=g=>nvOn(g)?"✨ Voix naturelle "+NV[g].name+" · installée":"Voix du téléphone : "+sysName(g);
+  const o=(g,t,sub)=>'<button class="opt'+(VOICE==g?" on":"")+'" data-g="'+g+'"><span style="font-size:24px">'+t.split(" ")[0]+'</span><span>'+t.slice(t.indexOf(" ")+1)+'<small>'+sub+'</small></span></button>';
+  const dl=g=>nvHave(g)?'<div class="row" style="margin:-2px 0 10px 4px"><button class="dlx" data-g="'+g+'" style="font-size:13px;padding:6px 10px">Supprimer la voix '+NV[g].name+' (libère 63 Mo)</button></div>'
+    :'<div class="row" style="margin:-2px 0 10px 4px"><button class="p dl" data-g="'+g+'" id="dl'+g+'">⬇ Télécharger la voix naturelle '+NV[g].name+' (≈ '+(nvHave(g=="f"?"m":"f")?63:80)+' Mo)</button></div>';
+  openPanel("🔊 Guidage vocal",o("f","👩 Voix féminine",st("f"))+dl("f")+o("m","👨 Voix masculine",st("m"))+dl("m")+o("off","🔇 Désactivé","Aucune annonce pendant la balade")+
+    '<div class="row" style="margin-top:6px"><button id="vTest">▶ Écouter un exemple</button></div>'+
+    '<p class="empty">✨ <b>Les voix naturelles</b> sont des voix de synthèse modernes, beaucoup plus humaines que les voix du téléphone. Elles se téléchargent une seule fois (Wi-Fi conseillé), puis fonctionnent même sans réseau. Gratuit.</p>'+
     '<p class="empty">Annonces : départ, chaque virage (à l’approche puis au moment de tourner), lieux culturels, recalcul d’itinéraire, pause et arrivée. Pendant la balade, le bouton 🔊 coupe ou réactive la voix.</p>'+
-    (voices.length?'':'<p class="empty">Aucune voix française n’a été trouvée sur cet appareil : la voix par défaut du téléphone sera utilisée.</p>')+(best>=5?'':help));
+    '<p class="empty" style="font-size:12px">Voix Siwis : SIWIS French Speech Synthesis Database (CC BY 4.0). Voix Tom : jeu de données de Tjiho (AGPLv3). Modèles Piper.</p>');
   $("pBody").querySelectorAll(".opt").forEach(b=>b.onclick=()=>{setVoice(b.dataset.g);voicePanel();if(VOICE!="off")say(VOICE=="m"?"Voix masculine sélectionnée.":"Voix féminine sélectionnée.",true)});
-  $("vTest").onclick=()=>{const g=VOICE=="off"?VLAST:VOICE,old=VOICE;VOICE=g;say("Dans 50 mètres, tourne à droite, rue Victor Hugo.",true);VOICE=old}}
+  $("pBody").querySelectorAll(".dl").forEach(b=>b.onclick=async()=>{const g=b.dataset.g;b.disabled=true;nvUnlock();
+    try{await nvDownload(g,n=>{b.textContent="Téléchargement… "+Math.min(99,Math.round(n/82e6*100))+" %"});b.textContent="Préparation de la voix…";
+      await nvInit(g);setVoice(g);voicePanel();say("Bonjour ! Je suis ta nouvelle voix pour tes balades.",true)}
+    catch(e){b.disabled=false;b.textContent="⚠ Échec du téléchargement · Réessayer";console.error(e)}});
+  $("pBody").querySelectorAll(".dlx").forEach(b=>b.onclick=async()=>{if(!confirm("Supprimer la voix naturelle "+NV[b.dataset.g].name+" de cet appareil ?"))return;await nvRemove(b.dataset.g);voicePanel()});
+  $("vTest").onclick=()=>{nvUnlock();const g=VOICE=="off"?VLAST:VOICE,old=VOICE;VOICE=g;say("Dans 50 mètres, tourne à droite, rue Victor Hugo.",true);VOICE=old}}
 $("mVoice").onclick=()=>{loadVoices();voicePanel()};
 setMute();
 
