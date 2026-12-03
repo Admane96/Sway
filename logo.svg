@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Sway</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1F3A4D"/>
+      <stop offset="1" stop-color="#10222F"/>
+    </linearGradient>
+    <linearGradient id="route" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFB347"/>
+      <stop offset="1" stop-color="#FF6A13"/>
+    </linearGradient>
+    <g id="basket">
+      <rect x="0" y="-12" width="94" height="12" rx="6" fill="#DCE6EC"/>
+      <path d="M4 -12V-32Q4 -42 14 -42H30Q40 -24 64 -22Q90 -20 92 -12Z" fill="#FFFFFF"/>
+      <path d="M12 -15Q40 -26 70 -17" fill="none" stroke="#FF6A13" stroke-width="5" stroke-linecap="round"/>
+      <path d="M34 -33l7-4M43 -28l7-4M52 -25l7-4" stroke="#10222F" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="10" stroke-linecap="round" fill="none">
+    <path d="M70 130H442M70 256H442M70 382H442"/>
+    <path d="M130 70V442M256 70V442M382 70V442"/>
+  </g>
+  <!-- le S, identique au premier logo, légèrement réduit -->
+  <g transform="translate(256 206) scale(0.78) translate(-256 -256)">
+    <path d="M352 138C352 84 168 84 168 176C168 262 346 238 346 336C346 428 160 424 160 374"
+          fill="none" stroke="url(#route)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="352" cy="138" r="30" fill="#FFFFFF"/>
+    <circle cx="352" cy="138" r="13" fill="#FF6A13"/>
+    <circle cx="160" cy="374" r="13" fill="#10222F"/>
+  </g>
+  <!-- jambes -->
+  <g stroke="#FF7A16" stroke-width="26" stroke-linecap="round" fill="none">
+    <path d="M198 314V352"/>
+    <path d="M296 310L292 348"/>
+  </g>
+  <!-- deux baskets -->
+  <use href="#basket" transform="translate(180 398) scale(1.05)"/>
+  <use href="#basket" transform="translate(282 388) rotate(-9) scale(1.05)"/>
+</svg>
