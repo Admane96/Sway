@@ -453,15 +453,22 @@ const FEM=/am[ée]lie|audrey|aur[ée]lie|marie|julie|hortense|denise|[ée]lo[iï
 const MAL=/thomas|nicolas|\bpaul\b|henri|jacques|daniel|claude|alain|antoine|j[ée]r[ôo]me|r[ée]my|yves|guillaume|fabrice|g[ée]rard|olivier|f[ée]lix|mathieu|homme|(^|[^e])male|fr-x-frb|fr-x-frd/i;
 function loadVoices(){try{voices=SS?SS.getVoices().filter(v=>/^fr/i.test(v.lang)):[]}catch(e){voices=[]}}
 if(SS){loadVoices();SS.onvoiceschanged=loadVoices}
-function pickVoice(g){const fr=voices.slice().sort((a,b)=>(/fr[-_]FR/i.test(b.lang)-/fr[-_]FR/i.test(a.lang))||(b.localService-a.localService));
-  const re=g=="m"?MAL:FEM,other=g=="m"?FEM:MAL;
-  let v=fr.find(x=>re.test(x.name+" "+x.voiceURI)&&!(g=="m"&&FEM.test(x.name+" "+x.voiceURI)));
-  if(v)return{v,pitch:1};
-  v=fr.find(x=>!other.test(x.name+" "+x.voiceURI))||fr[0];   // voix par défaut, ajustée
-  return{v,pitch:g=="m"?.72:1.12}}
+// Qualité d'une voix : les voix « Premium / Améliorée / Natural / Neural / Online / Google » sont bien plus humaines
+function vq(x){const n=x.name+" "+x.voiceURI;let q=0;
+  if(/premium/i.test(n))q+=6;if(/enhanced|am[ée]lior[ée]e|natural|neural|wavenet|studio/i.test(n))q+=5;if(/online/i.test(n))q+=3;if(/google/i.test(n))q+=3;
+  if(x.localService===false)q+=1;if(/compact/i.test(n))q-=2;
+  if(/grand-?m[èe]re|grand-?p[èe]re|grandma|grandpa|rocko|shelley|sandy|\bflo\b|eddy|reed|bahh|bells|boing|bubbles|cellos|wobble|zarvox|trinoids|whisper|albert|bad news|good news|jester|organ|superstar|ralph|fred|junior|kathy/i.test(n))q-=20; // voix gadget
+  if(/fr[-_]FR/i.test(x.lang))q+=1;return q}
+function pickVoice(g){const fr=voices.slice().sort((a,b)=>vq(b)-vq(a)),re=g=="m"?MAL:FEM,other=g=="m"?FEM:MAL,id=x=>x.name+" "+x.voiceURI;
+  let v=fr.find(x=>re.test(id(x))&&!(g=="m"&&FEM.test(id(x)))&&vq(x)>-10);
+  if(v)return{v,pitch:1,q:vq(v)};
+  v=fr.find(x=>!other.test(id(x))&&vq(x)>-10)||fr.find(x=>vq(x)>-10)||fr[0];
+  // pas de vraie voix masculine : on la rend un peu plus grave (sans excès, sinon elle sonne robotique)
+  return{v,pitch:g=="m"?.85:1,q:v?vq(v):0,adj:g=="m"}}
+const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform=="MacIntel"&&navigator.maxTouchPoints>1),isAndroid=/Android/i.test(navigator.userAgent);
 const kmTxt=m=>m>=1000?(Math.round(m/100)/10).toString().replace(".",",")+" kilomètre"+(m>=2000?"s":""):(Math.round(m/10)*10)+" mètres";
 function say(t,urgent){if(VOICE=="off"||!SS)return;try{if(urgent)SS.cancel();const u=new SpeechSynthesisUtterance(t),c=pickVoice(VOICE);
-  u.lang=c.v?c.v.lang:"fr-FR";if(c.v)u.voice=c.v;u.pitch=c.pitch;u.rate=1.02;u.volume=1;SS.speak(u)}catch(e){}}
+  u.lang=c.v?c.v.lang:"fr-FR";if(c.v)u.voice=c.v;u.pitch=c.pitch;u.rate=1;u.volume=1;SS.speak(u)}catch(e){}}
 function dirTxt(x){const a=Math.abs(x);return a>150?"fais demi-tour":(a<60?"tourne légèrement ":"tourne ")+(x>0?"à droite":"à gauche")}
 function voiceNav(tk,t,d,nm,rem){if(!walk||walk.paused)return;
   if(t!==null&&tk>=0){const st=nm?", "+nm:"";
@@ -472,11 +479,15 @@ function setMute(){$("mute").textContent=VOICE=="off"?"🔇":"🔊";$("mVoice").
 function setVoice(g){if(g!="off"){VLAST=g;LS("sway-voice-last",g)}VOICE=g;LS("sway-voice",g);setMute()}
 $("mute").onclick=()=>{setVoice(VOICE=="off"?VLAST:"off");if(VOICE!="off")say("Guidage vocal activé.",true);else if(SS)SS.cancel()};
 function voicePanel(){const o=(g,t,sub)=>'<button class="opt'+(VOICE==g?" on":"")+'" data-g="'+g+'"><span style="font-size:24px">'+t.split(" ")[0]+'</span><span>'+t.slice(t.indexOf(" ")+1)+'<small>'+sub+'</small></span></button>';
-  const nm=g=>{const c=pickVoice(g);return c.v?c.v.name+(c.pitch!=1?" (ajustée)":""):"voix du téléphone"};
+  const nm=g=>{const c=pickVoice(g);if(!c.v)return"voix du téléphone";return c.v.name+(c.adj?" · pas de vraie voix masculine installée, voix ajustée":"")+(c.q>=5?" · ★ haute qualité":"")};
+  const best=Math.max(pickVoice("f").q,pickVoice("m").q);
+  const help=isIOS?'<h3>Pour une voix plus naturelle (iPhone)</h3><p class="empty">Ouvre <b>Réglages → Accessibilité → Contenu énoncé → Voix → Français</b>. Touche <b>Amélie</b> ou <b>Audrey</b> (voix féminines) et <b>Thomas</b> (voix masculine), puis télécharge la version <b>Premium</b> ou <b>Améliorée</b> (gratuit, en Wi-Fi). Ferme puis rouvre Sway : il choisit automatiquement la meilleure voix installée.</p>'
+    :isAndroid?'<h3>Pour une voix plus naturelle (Android)</h3><p class="empty">Ouvre <b>Paramètres → Système → Langues → Synthèse vocale</b> (ou cherche « synthèse vocale » dans les Paramètres). Choisis le moteur <b>Google</b>, touche ⚙ → <b>Installer les données vocales</b> → <b>Français (France)</b>, télécharge les voix proposées (gratuit), puis choisis la voix par défaut. Ferme puis rouvre Sway.</p>'
+    :'<h3>Pour une voix plus naturelle</h3><p class="empty">Sur ordinateur, les navigateurs Microsoft Edge (voix « Natural ») et Google Chrome (voix « Google ») ont les voix les plus naturelles.</p>';
   openPanel("🔊 Guidage vocal",o("f","👩 Voix féminine",nm("f"))+o("m","👨 Voix masculine",nm("m"))+o("off","🔇 Désactivé","Aucune annonce pendant la balade")+
     '<div class="row" style="margin-top:6px"><button class="p" id="vTest">▶ Écouter un exemple</button></div>'+
     '<p class="empty">Annonces : départ, chaque virage (à l’approche puis au moment de tourner), lieux culturels, recalcul d’itinéraire, pause et arrivée. Pendant la balade, le bouton 🔊 coupe ou réactive la voix.</p>'+
-    (voices.length?'':'<p class="empty">Aucune voix française n’a été trouvée sur cet appareil : la voix par défaut du téléphone sera utilisée.</p>'));
+    (voices.length?'':'<p class="empty">Aucune voix française n’a été trouvée sur cet appareil : la voix par défaut du téléphone sera utilisée.</p>')+(best>=5?'':help));
   $("pBody").querySelectorAll(".opt").forEach(b=>b.onclick=()=>{setVoice(b.dataset.g);voicePanel();if(VOICE!="off")say(VOICE=="m"?"Voix masculine sélectionnée.":"Voix féminine sélectionnée.",true)});
   $("vTest").onclick=()=>{const g=VOICE=="off"?VLAST:VOICE,old=VOICE;VOICE=g;say("Dans 50 mètres, tourne à droite, rue Victor Hugo.",true);VOICE=old}}
 $("mVoice").onclick=()=>{loadVoices();voicePanel()};
