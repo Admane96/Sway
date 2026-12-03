@@ -43,7 +43,10 @@ body.walking #brand,body.walking #menuBtn{display:none}
 #card .k{font-size:13px;color:#5d6b80}#card h2{font-size:19px;margin:2px 0 8px}
 textarea{width:100%;font:inherit;font-size:16px;border:1px solid #cdd5e0;border-radius:10px;padding:8px;min-height:64px;resize:vertical}
 #toast{position:fixed;left:12px;right:12px;max-width:520px;margin:auto;top:calc(96px + env(safe-area-inset-top,0px));z-index:9;background:#14213d;color:#fff;border-radius:12px;padding:12px 14px;display:none;box-shadow:0 6px 20px #0005;font-size:15px}
-#pause,#mute{display:none}body.walking #pause,body.walking #mute{display:block;padding:8px}
+#fchips{margin:0 0 4px;font-size:13px;color:#4b1fb0;font-weight:600;display:none}body.walking #fchips{display:none!important}
+#flt.on{background:#f5f3ff;border-color:#7c4dff;color:#4b1fb0;font-weight:600}
+.fsel{display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 10px 4px}.fsel select{flex:1;min-width:140px}
+#pause{display:none}body.walking #pause{display:block;padding:8px}
 .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0 0 8px;padding:14px;border-radius:12px;background:#f4f6f9;border:2px solid transparent;font-size:16px}.opt.on{border-color:#7c4dff;background:#f5f3ff;font-weight:600}.opt small{display:block;font-weight:400;color:#5d6b80;font-size:13px}
 body.paused #banner{background:#5d6b80}
 #acc{font-weight:400;font-size:12px;color:#c77700;margin-left:6px}
@@ -73,7 +76,6 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
   <button id="acct" class="mi">☁ Se connecter avec Google</button>
   <button id="mStats" class="mi">📊 Mes statistiques</button>
   <button id="mFavs" class="mi">★ Mes lieux favoris</button>
-  <button id="mVoice" class="mi">🔊 Guidage vocal</button>
   <button id="reset" class="mi">🗑 Effacer l’historique des rues</button>
   <a class="mi" href="presentation.html">ℹ️ À propos de Sway</a>
   <a class="mi" href="confidentialite.html">🔒 Confidentialité</a>
@@ -83,14 +85,16 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 <div id="toast"></div>
 <div id="sheet">
   <p id="street">Localisation en cours…<span id="acc"></span></p>
+  <p id="fchips"></p>
   <p id="msg">Autorise la position, ou touche la carte pour choisir ton départ.</p>
-  <div class="stats"><div><b id="sD">–</b><span>distance</span></div><div><b id="sT">–</b><span>durée</span></div><div><b id="sN">–</b><span>rues nouvelles</span></div><div><b id="sV">–</b><span>chemins piétons</span></div></div>
+  <div class="stats"><div><b id="sD">–</b><span>distance</span></div><div><b id="sT">–</b><span>durée</span></div><div><b id="sN">–</b><span>rues nouvelles</span></div><div><b id="sV">–</b><span>dénivelé</span></div></div>
   <div class="row" id="opts">
     <select id="dur"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">60 min</option></select>
     <select id="pace"><option value="4">4 km/h</option><option value="5" selected>5 km/h</option><option value="6">6 km/h</option></select>
     <button id="loc">Ma position</button>
+    <button id="flt">🎛 Filtres</button>
   </div>
-  <div class="row"><button class="p" id="gen">Proposer une balade</button><button id="ov">Vue d’ensemble</button><button id="mute" aria-label="Guidage vocal">🔊</button><button id="pause">⏸ Pause</button><button id="go" disabled>Démarrer</button></div>
+  <div class="row"><button class="p" id="gen">Proposer une balade</button><button id="ov">Vue d’ensemble</button><button id="pause">⏸ Pause</button><button id="go" disabled>Démarrer</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
@@ -134,13 +138,13 @@ function mapStyle(dk){const c=dk?{bg:"#1d2433",water:"#223a5e",park:"#1f3b36",bl
  {id:"rl",type:"line",source:"route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#7c4dff","line-width":W(2.5,9,18)}},
  {id:"walk",type:"line",source:"walk",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#ffc24d","line-width":W(1.5,5,10)}},
  {id:"poi-c",type:"circle",source:"pois",paint:{"circle-radius":["interpolate",["linear"],["zoom"],12,["case",["get","on"],4,2.5],16,["case",["get","on"],10,7],19,13],
-   "circle-color":["case",["get","fav"],"#f5b400",["get","on"],"#e0457b","#0e9aa7"],"circle-stroke-color":"#fff","circle-stroke-width":2}},
+   "circle-color":["case",["get","fav"],"#f5b400",["get","st"],"#ff6a13",["get","on"],"#e0457b",["get","am"],"#5b7cfa","#0e9aa7"],"circle-stroke-color":"#fff","circle-stroke-width":2}},
  {id:"poi-l",type:"symbol",source:"pois",minzoom:15,layout:{"text-field":["get","n"],"text-font":["Noto Sans Regular"],"text-size":12,"text-offset":[0,1.3],"text-anchor":"top","text-optional":true},paint:{"text-color":"#0b5e66","text-halo-color":"#fff","text-halo-width":2}},
  {id:"rn",type:"symbol",source:"omt","source-layer":"transportation_name",minzoom:14,layout:{"symbol-placement":"line","text-field":NAME,"text-font":["Noto Sans Regular"],"text-size":["interpolate",["linear"],["zoom"],14,10,18,14]},paint:{"text-color":c.txt,"text-halo-color":c.halo,"text-halo-width":2}},
  {id:"pl",type:"symbol",source:"omt","source-layer":"place",filter:["in","class","suburb","neighbourhood","city","town"],layout:{"text-field":NAME,"text-font":["Noto Sans Bold"],"text-size":14},paint:{"text-color":c.txt,"text-halo-color":c.halo,"text-halo-width":2}}]}}
 const last=LS("derive-last");
 const map=new maplibregl.Map({container:"map",style:mapStyle(false),center:last?[last[1],last[0]]:[2.273,48.8245],zoom:last?16:15,pitch:45,attributionControl:false,maxPitch:70,fadeDuration:0});
-map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:"© OpenStreetMap · OpenFreeMap"}));
+map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:"© OpenStreetMap · OpenFreeMap · Altitude : Terrain Tiles (Mapzen, AWS)"}));
 const el=document.createElement("div");el.innerHTML='<svg width="46" height="46" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#33ccff" opacity=".25"/><path d="M22 6 L33 34 L22 28 L11 34 Z" fill="#33ccff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>';
 const me=new maplibregl.Marker({element:el,rotationAlignment:"map",pitchAlignment:"map"});
 function setSrc(n,d){try{map.getSource(n).setData(d)}catch(e){map.once("load",()=>map.getSource(n).setData(d))}}
@@ -167,6 +171,18 @@ function nearNode(p,preferNew){let b=-1,bs=1e12;
     ring(p,r,c=>c.n.forEach(i=>{const s=dist(p,P[i])+(preferNew&&!isNewNode(i)?250:0);if(s<bs){bs=s;b=i}}))}
   return b}
 
+// Classe un élément OSM : culture, lecture, restauration, toilettes, point d'eau
+const DIETS=["halal","vegetarian","vegan","gluten_free","kosher"];
+function poiOf(t){const a=t.amenity,n=t.name;
+  if(a=="toilets")return{c:"wc",k:"toilets",n:n||"Toilettes publiques"};
+  if(a=="drinking_water"||(a=="fountain"&&t.drinking_water=="yes"))return{c:"water",k:"drinking_water",n:n||"Point d’eau potable"};
+  if(!n)return null;
+  if(/^(restaurant|cafe|fast_food|ice_cream)$/.test(a||"")||/^(bakery|pastry|confectionery)$/.test(t.shop||""))
+    return{c:"food",k:a||t.shop,n,cu:t.cuisine||"",d:DIETS.filter(x=>/^(yes|only|limited)$/.test(t["diet:"+x]||"")).join(",")};
+  if(/^(park|garden)$/.test(t.leisure||""))return{c:"read",k:t.leisure,n};
+  if(a=="public_bookcase")return{c:"read",k:a,n};
+  if(t.tourism||t.historic||a)return{c:"cult",k:t.tourism||a||("h:"+t.historic),n};
+  return null}
 // ---------- Données OSM (Overpass), découpées en petites cases gardées sur l'appareil ----------
 // Chaque case (~550 m) n'est téléchargée qu'une seule fois. En se déplaçant, seules les cases manquantes sont demandées.
 const HF={primary:2.5,primary_link:2.5,secondary:2,secondary_link:2,tertiary:1.3,tertiary_link:1.3,residential:1,unclassified:1,living_street:.8,pedestrian:.7,footway:.8,path:.8,track:.9,cycleway:.9,steps:1.6,service:1.3};
@@ -177,7 +193,7 @@ function cellsFor(c,R){const dla=R/110540,dlo=R/(111320*Math.cos(c[0]*.01745)),o
 const cellOfLL=(la,lo)=>Math.floor(la/CD)+"_"+Math.floor(lo/CD);
 async function fetchOSM(bb){
   // requête par rectangle ([bbox]) : bien plus rapide côté serveur que la recherche par rayon
-  const q=`[out:json][timeout:20][bbox:${bb.join(",")}];way["highway"]["highway"!~"^(motorway|motorway_link|trunk|trunk_link|construction|proposed|raceway|bus_guideway|corridor|elevator|service|steps|platform|abandoned|disused|bridleway)$"]["footway"!~"^(sidewalk|crossing)$"]["foot"!="no"];out body qt;>;out skel qt;(nwr["tourism"~"^(museum|gallery|attraction|artwork|viewpoint)$"]["name"];nwr["historic"]["name"];nwr["amenity"~"^(theatre|arts_centre|library|place_of_worship|fountain)$"]["name"];);out center tags qt;`;
+  const q=`[out:json][timeout:20][bbox:${bb.join(",")}];way["highway"]["highway"!~"^(motorway|motorway_link|trunk|trunk_link|construction|proposed|raceway|bus_guideway|corridor|elevator|service|steps|platform|abandoned|disused|bridleway)$"]["footway"!~"^(sidewalk|crossing)$"]["foot"!="no"];out body qt;>;out skel qt;(nwr["tourism"~"^(museum|gallery|attraction|artwork|viewpoint)$"]["name"];nwr["historic"]["name"];nwr["amenity"~"^(theatre|arts_centre|library|place_of_worship|fountain|public_bookcase)$"]["name"];nwr["amenity"~"^(restaurant|cafe|fast_food|ice_cream)$"]["name"];nwr["shop"~"^(bakery|pastry|confectionery)$"]["name"];nwr["leisure"~"^(park|garden)$"]["name"];nwr["amenity"~"^(toilets|drinking_water)$"];nwr["amenity"="fountain"]["drinking_water"="yes"];);out center tags qt;`;
   const ac=new AbortController();
   const one=u=>new Promise((ok,ko)=>{const to=setTimeout(()=>ko(0),15000);
     fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),signal:ac.signal}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{clearTimeout(to);j&&j.elements?ok(j):ko(0)},e=>{clearTimeout(to);ko(e)})});
@@ -194,17 +210,17 @@ async function fetchCells(miss){
   const js=await fetchOSM([s,w,n,e].map(x=>+x.toFixed(5))),nd=new Map(),per=new Map(miss.map(k=>[k,[]]));
   js.elements.forEach(x=>{if(x.type=="node")nd.set(x.id,x)});
   const pois=new Map(miss.map(k=>[k,[]]));
-  js.elements.forEach(x=>{const t=x.tags;if(!t||!t.name||!(t.tourism||t.historic||t.amenity))return;const la=x.lat??(x.center&&x.center.lat),lo=x.lon??(x.center&&x.center.lon);if(la==null)return;
-    if(t.highway&&x.nodes)return;const l=pois.get(cellOfLL(la,lo));if(l)l.push({id:x.type[0]+x.id,n:t.name,k:t.tourism||t.amenity||("h:"+t.historic),la,lo})});
+  js.elements.forEach(x=>{const t=x.tags;if(!t||(t.highway&&x.nodes))return;const q=poiOf(t);if(!q)return;const la=x.lat??(x.center&&x.center.lat),lo=x.lon??(x.center&&x.center.lon);if(la==null)return;
+    const l=pois.get(cellOfLL(la,lo));if(l)l.push({id:x.type[0]+x.id,...q,la,lo})});
   js.elements.forEach(x=>{if(x.type!="way"||!x.nodes||!x.tags||!x.tags.highway)return;const t=x.tags;
     if(/^(private|no)$/.test(t.access||"")&&!FOOT_OK.test(t.foot||""))return;
     const cs=new Set();x.nodes.forEach(id=>{const q=nd.get(id);if(q)cs.add(cellOfLL(q.lat,q.lon))});cs.forEach(k=>{const l=per.get(k);if(l)l.push(x)})});
   const out=new Map();per.forEach((ws,k)=>{const g=compact(ws,nd);g.pois=pois.get(k)||[];out.set(k,g)});return out}
-const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open("derive",4);r.onupgradeneeded=()=>{const d=r.result;["g","g2","cells"].forEach(x=>{if(d.objectStoreNames.contains(x))d.deleteObjectStore(x)});if(!d.objectStoreNames.contains("cells2"))d.createObjectStore("cells2")};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko()});
-async function cellsGet(keys){try{const d=await idb(),st=d.transaction("cells2").objectStore("cells2");
+const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open("derive",5);r.onupgradeneeded=()=>{const d=r.result;["g","g2","cells","cells2"].forEach(x=>{if(d.objectStoreNames.contains(x))d.deleteObjectStore(x)});if(!d.objectStoreNames.contains("cells3"))d.createObjectStore("cells3")};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko()});
+async function cellsGet(keys){try{const d=await idb(),st=d.transaction("cells3").objectStore("cells3");
   return await Promise.all(keys.map(k=>new Promise(ok=>{const q=st.get(k);q.onsuccess=()=>{const r=q.result;ok(r&&Date.now()-r.t<2592e6?r.g:null)};q.onerror=()=>ok(null)})))}catch(e){return keys.map(()=>null)}}
-async function cellsPut(m){try{const d=await idb(),st=d.transaction("cells2","readwrite").objectStore("cells2");m.forEach((g,k)=>st.put({t:Date.now(),g},k))}catch(e){}}
-async function cellsClean(){try{const d=await idb(),st=d.transaction("cells2","readwrite").objectStore("cells2"),q=st.openCursor();
+async function cellsPut(m){try{const d=await idb(),st=d.transaction("cells3","readwrite").objectStore("cells3");m.forEach((g,k)=>st.put({t:Date.now(),g},k))}catch(e){}}
+async function cellsClean(){try{const d=await idb(),st=d.transaction("cells3","readwrite").objectStore("cells3"),q=st.openCursor();
   q.onsuccess=()=>{const c=q.result;if(!c)return;if(Date.now()-c.value.t>2592e6)c.delete();c.continue()}}catch(e){}}
 LS("derive-cache",null);setTimeout(cellsClean,8000);
 function useGraph(gs,c,R){P=[];OID=[];adj=[];E=[];const oi=new Map(),ek=new Set();
@@ -215,7 +231,8 @@ function useGraph(gs,c,R){P=[];OID=[];adj=[];E=[];const oi=new Map(),ek=new Set(
   for(let i=0;i<P.length;i++)if(comp[i]<0){const st=[i];comp[i]=i;let n=0;while(st.length){const u=st.pop();n++;for(const x of adj[u])if(comp[x.to]<0){comp[x.to]=i;st.push(x.to)}}if(n>bn){bn=n;mainC=i}}
   buildGrid();
   const pm=new Map();gs.forEach(g=>(g.pois||[]).forEach(q=>pm.set(q.id,q)));POIS=[...pm.values()];
-  POI_E=POIS.map(q=>nearEdge([q.la,q.lo],50));POI_SET=new Set(POI_E.filter(e=>e>=0));
+  POIS.forEach(q=>{if(!q.c)q.c="cult"});POI_E=POIS.map(q=>nearEdge([q.la,q.lo],50));POI_SET=new Set(POI_E.filter((e,i)=>e>=0&&POIS[i].c=="cult"));
+  setTimeout(loadDEM,50);
   gc=c;gR=R;gv++;ready=null;failKey="";refreshSeen();refreshPois()}
 let dlBusy=false;
 async function load(c,R,onlyCache){const keys=cellsFor(c,R),got=await cellsGet(keys),miss=keys.filter((k,i)=>!got[i]);
@@ -240,39 +257,43 @@ function route(s,t,cost){if(s<0||t<0)return null;const n=P.length,d=new Float64A
   while(hp.length){const[fu,u]=hpop();if(u==t)break;if(fu>d[u]+h(u)+1e-6)continue;
     for(const x of adj[u]){const w=d[u]+cost(x.e);if(w<d[x.to]){d[x.to]=w;pn[x.to]=u;pe[x.to]=x.e;hpush([w+h(x.to),x.to])}}}
   if(d[t]==Infinity)return null;const es=[],ns=[t];let u=t;while(u!=s){es.push(pe[u]);u=pn[u];ns.push(u)}return{es:es.reverse(),ns:ns.reverse()}}
-const baseCost=e=>{const x=E[e];return x.len*x.f*(seen.has(x.k)?40:1)*(POI_SET.has(e)?.6:1)};
+const baseCost=e=>{const x=E[e];return x.len*x.f*(seen.has(x.k)?40:1)*(POI_SET.has(e)?.6:1)*(FL.flat&&x.g!=null?Math.min(15,1+(x.g/.04)**2):1)};
 async function generate(quiet){
-  const Lt=+$("pace").value*+$("dur").value/60*1000,s=nearNode(pos);if(s<0)return null;let k=1,best=null,bs=-1e9;const N=20;
+  const Lt=+$("pace").value*+$("dur").value/60*1000,s=nearNode(pos);if(s<0)return null;let k=1,best=null,bs=-1e9,loose=null,lb=1e9;const N=20;
+  const SQ=stopsNeeded(P[s],Lt);
   for(let i=0;i<N;i++){
     if(!quiet)msg("Calcul de la balade… "+Math.round((i+1)/N*100)+" %");if(i%4==0)await new Promise(r=>setTimeout(r,0));
-    const r=Lt/6.8*k,th=Math.random()*6.283,used=new Map(),wp=[s],p0=P[s];
-    for(let j=0;j<2;j++){const a=th+j*2.09+(Math.random()-.5)*.5,rr=r*(.9+Math.random()*.3);
-      wp.push(nearNode([p0[0]+Math.sin(a)*rr/110540,p0[1]+Math.cos(a)*rr/(111320*Math.cos(p0[0]*.01745))],true))}
-    wp.push(s);
-    if(dist(P[wp[1]],p0)<r*.5||dist(P[wp[2]],p0)<r*.5||dist(P[wp[1]],P[wp[2]])<r*.5){k=Math.min(2.5,k*1.15);continue}
+    const r=Lt/6.8*k,th=Math.random()*6.283,used=new Map(),p0=P[s],kc=Math.cos(p0[0]*.01745);
+    const stops=SQ.map(S=>pickStop(S.list,p0,r)).filter(Boolean);let mids=stops.map(q=>q.node);
+    for(let j=0;mids.length<2;j++){const a=th+j*2.09+(Math.random()-.5)*.5,rr=r*(.9+Math.random()*.3);
+      mids.push(nearNode([p0[0]+Math.sin(a)*rr/110540,p0[1]+Math.cos(a)*rr/(111320*kc)],true))}
+    if(!stops.length&&(dist(P[mids[0]],p0)<r*.5||dist(P[mids[1]],p0)<r*.5||dist(P[mids[0]],P[mids[1]])<r*.5)){k=Math.min(2.5,k*1.15);continue}
+    const ang=m=>Math.atan2(P[m][0]-p0[0],(P[m][1]-p0[1])*kc),a0=ang(mids[0]);mids.sort((x,y)=>((ang(x)-a0+12.566)%6.283)-((ang(y)-a0+12.566)%6.283));
+    const wp=[s,...mids,s];
     const cost=e=>baseCost(e)*(1+3*(used.get(e)||0));
     let es=[],ns=[s],ok=true;
-    for(let j=0;j<3;j++){const p=route(wp[j],wp[j+1],cost);if(!p){ok=false;break}
+    for(let j=0;j<wp.length-1;j++){const p=route(wp[j],wp[j+1],cost);if(!p){ok=false;break}
       p.es.forEach(e=>used.set(e,(used.get(e)||0)+1));es.push(...p.es);ns.push(...p.ns.slice(1))}
     if(!ok||!es.length)continue;
     const len=es.reduce((a,e)=>a+E[e].len,0),dis=[...new Set(es)],dl=dis.reduce((a,e)=>a+E[e].len,0);
     const nw=dis.filter(e=>!seen.has(E[e].k)).reduce((a,e)=>a+E[e].len,0)/dl;
     const pk=es.filter(e=>E[e].f<=.9).reduce((a,e)=>a+E[e].len,0)/len,mn=es.filter(e=>E[e].f>=2).reduce((a,e)=>a+E[e].len,0)/len,rep=(len-dl)/len;
-    k=Math.min(2.5,Math.max(.4,k*Math.pow(Lt/len,.8)));
+    k=Math.min(2.5,Math.max(.4,k*Math.pow(Lt/len,.8)));const up=climb(ns);
+    if(stops.length&&Math.abs(len-Lt)/Lt<lb){lb=Math.abs(len-Lt)/Lt;loose={es,ns,len,nw,pk,rep,stops,up}} // secours si aucune boucle ne respecte la durée
     if(Math.abs(len-Lt)/Lt>.4||rep>.3)continue;
-    const esS=new Set(es);let np=0;POI_E.forEach(e=>{if(e>=0&&esS.has(e))np++});
-    const sc=-4*Math.abs(len-Lt)/Lt+4*nw+1.5*pk-4*rep-mn+.8*Math.min(1,np/4);
-    if(sc>bs){bs=sc;best={es,ns,len,nw,pk,rep}}
-    if(i>=5&&best&&Math.abs(best.len-Lt)/Lt<.12&&best.nw>.85&&best.rep<.1)break}
-  return best}
+    const esS=new Set(es);let np=0;POI_E.forEach((e,i)=>{if(e>=0&&esS.has(e)&&POIS[i].c=="cult")np++});
+    const sc=-4*Math.abs(len-Lt)/Lt+4*nw+1.5*pk-4*rep-mn+.8*Math.min(1,np/4)-(FL.flat&&up!=null?up/20:0);
+    if(sc>bs){bs=sc;best={es,ns,len,nw,pk,rep,stops,up}}
+    if(i>=5&&best&&Math.abs(best.len-Lt)/Lt<.12&&best.nw>.85&&best.rep<.1&&!FL.flat)break}
+  best=best||loose;if(best)best.missing=SQ.missing;return best}
 
 // ---------- Balade préparée en arrière-plan : affichage instantané au clic ----------
 let ready=null,prepBusy=false,failKey="",prepT=0;
-const okReady=r=>r&&r.gv==gv&&r.dur==$("dur").value&&r.pace==$("pace").value&&r.sv==sv&&pos&&dist(pos,P[r.c.ns[0]])<80;
+const okReady=r=>r&&r.gv==gv&&r.fk==fKey()&&r.dur==$("dur").value&&r.pace==$("pace").value&&r.sv==sv&&pos&&dist(pos,P[r.c.ns[0]])<80;
 let prepP=null;
 function prepare(){if(prepBusy||walking||!pos||!E.length||okReady(ready))return prepP;
-  const key=[gv,$("dur").value,$("pace").value,sv,nearNode(pos)].join("|");if(key==failKey)return null;
-  prepBusy=true;const tag={gv,dur:$("dur").value,pace:$("pace").value,sv};
+  const key=[gv,$("dur").value,$("pace").value,sv,fKey(),nearNode(pos)].join("|");if(key==failKey)return null;
+  prepBusy=true;const tag={gv,dur:$("dur").value,pace:$("pace").value,sv,fk:fKey()};
   prepP=(async()=>{try{const c=await generate(true);if(c&&tag.gv==gv)ready={...tag,c};else if(!c)failKey=key}catch(e){}
     prepBusy=false;if(okReady(ready))setTimeout(prefetch,1500);else if(!walking&&key!=failKey)setTimeout(prepare,200)})();
   return prepP}
@@ -286,15 +307,17 @@ function prepRoute(c){c.cum=[0];c.es.forEach((e,i)=>c.cum.push(c.cum[i]+E[e].len
 function show(c){cur=c?prepRoute(c):null;$("go").disabled=!c;
   if(!c){["sD","sT","sN","sV"].forEach(i=>$(i).textContent="–");setSrc("route",EMPTY);refreshPois();return}
   $("sD").textContent=(c.len/1000).toFixed(1)+" km";$("sT").textContent=Math.round(c.len/(+$("pace").value*1000/60))+" min";
-  $("sN").textContent=Math.round(c.nw*100)+" %";$("sV").textContent=Math.round(c.pk*100)+" %";
+  $("sN").textContent=Math.round(c.nw*100)+" %";const up=c.up!=null?c.up:climb(c.ns);$("sV").textContent=up==null?"–":"+"+Math.round(up)+" m";
   drawRoute();
   const co=c.ns.map(i=>[P[i][1],P[i][0]]),b=new maplibregl.LngLatBounds(co[0],co[0]);co.forEach(q=>b.extend(q));
   map.fitBounds(b,{padding:{top:40,bottom:$("sheet").offsetHeight+20,left:30,right:30},pitch:0,bearing:0,duration:700});
   const names=[];c.es.forEach(e=>{const n=E[e].nm;if(n&&!names.includes(n))names.push(n)});
-  const esS=new Set(c.es),on=[];POI_E.forEach((e,i)=>{if(e>=0&&esS.has(e))on.push(i)});
-  cur.pois=on.map(i=>POIS[i]);cur.seenP=new Set();refreshPois();
+  const esS=new Set(c.es),on=[];POI_E.forEach((e,i)=>{if(e>=0&&esS.has(e)&&POIS[i].c=="cult")on.push(i)});
+  const st=c.stops||[];cur.stopIds=new Set(st.map(q=>q.id));cur.pois=[...st,...on.map(i=>POIS[i]).filter(q=>!cur.stopIds.has(q.id))];cur.seenP=new Set();refreshPois();
+  const sl=st.length?" Pauses : "+st.map(q=>kindOf(q.k)[0]+" "+q.n+(q.c=="food"?foodTxt(q,true):"")).join(" · ")+".":"";
+  const miss=(c.missing||[]).length?" ⚠ Introuvable autour de toi : "+c.missing.join(", ")+".":"";
   const pl=cur.pois.length?" "+cur.pois.length+" lieu"+(cur.pois.length>1?"x":"")+" culturel"+(cur.pois.length>1?"s":"")+" sur le chemin : "+cur.pois.slice(0,3).map(q=>q.n).join(", ")+(cur.pois.length>3?"…":"."):"";
-  msg((c.nw<.7?"Peu de nouveautés ici, essaie un autre quartier. ":"")+(names.length?"Via "+names.slice(0,4).join(", ")+(names.length>4?"…":".")+"":"")+pl)}
+  msg((c.nw<.7?"Peu de nouveautés ici, essaie un autre quartier. ":"")+(names.length?"Via "+names.slice(0,4).join(", ")+(names.length>4?"…":".")+"":"")+sl+miss+(FL.flat||st.length?"":pl))}
 function drawRoute(){setSrc("route",cur?{type:"Feature",geometry:{type:"LineString",coordinates:cur.ns.map(i=>[P[i][1],P[i][0]])}}:EMPTY)}
 
 // Suivi de la marche : une rue n'est comptée que si tu l'as vraiment longée.
@@ -320,13 +343,12 @@ const doneLen=()=>{const k=new Set();let s=0;walk.done.forEach(e=>{if(!k.has(E[e
 function reroute(){const s=nearNode(pos);if(s<0)return;let bj=-1,bs=1e12;
   for(let j=walk.ri+1;j<cur.ns.length;j++){const sc=dist(pos,P[cur.ns[j]])+.5*Math.max(0,cur.cum[j]-walk.along);if(sc<bs){bs=sc;bj=j}}
   if(bj<0)return;const p=route(s,cur.ns[bj],baseCost);if(!p)return;
-  cur=prepRoute({...cur,es:[...p.es,...cur.es.slice(bj)],ns:[...p.ns,...cur.ns.slice(bj+1)]});walk.ri=0;walk.along=0;walk.off=0;drawRoute();walk.rr=Date.now();say("Itinéraire recalculé.",true)}
+  cur=prepRoute({...cur,es:[...p.es,...cur.es.slice(bj)],ns:[...p.ns,...cur.ns.slice(bj+1)]});walk.ri=0;walk.along=0;walk.off=0;drawRoute();walk.rr=Date.now()}
 function nav(){if(!cur||!walk)return;const es=cur.es,ns=cur.ns,ri=walk.ri,rem=Math.max(0,cur.total-walk.along),m=Math.round(rem/(+$("pace").value*1000/60));
   let d=ri+1<ns.length?dist(pos,P[ns[ri+1]]):rem,t=null,nm="",tk=-1;
   for(let i=ri+1;i<ns.length-1;i++){const a=brg(P[ns[i-1]],P[ns[i]]),b=brg(P[ns[i]],P[ns[i+1]]),x=((b-a+540)%360)-180;
     if(Math.abs(x)>35&&(E[es[i]].nm!=E[es[i-1]].nm||Math.abs(x)>70)){t=x;nm=E[es[i]].nm;tk=ns[i];break}d+=E[es[i]].len}
   if(t===null){d=rem;nm="Arrivée"}
-  voiceNav(tk,t,d,nm,rem);
   $("bArrow").textContent=t===null?"⚑":Math.abs(t)>150?"↶":t>0?"↱":"↰";
   $("bDist").textContent=d>=1000?(d/1000).toFixed(1)+" km":(Math.round(d/10)*10)+" m";
   $("bName").textContent=nm||"Continue tout droit";
@@ -365,15 +387,14 @@ function setPos(p,h,a){const prev=pos;pos=p;if(a!=null)acc=a;LS("derive-last",p)
   if(walking&&cur){if(walk.paused)return; // en pause : rien n'est compté
     track(p,acc);if(walking){nav();refreshWalk();saveWalk();nearPoi(p)}return}
   if(E.length&&!loading){if(gc&&dist(gc,p)+needR()*.8>gR)ensure().then(r=>{if(r)soon()}).catch(()=>{});else if(!okReady(ready))soon()}}
-function startWalk(){if(!cur)return;nvUnlock();if(VOICE!="off"&&nvOn(VOICE))nvInit(VOICE).catch(()=>{});manual=false;walking=true;document.body.classList.add("walking");ann=new Set();say("C’est parti pour "+kmTxt(cur.total)+", environ "+Math.round(cur.total/(+$("pace").value*1000/60))+" minutes.",true);walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos,start:Date.now(),pausedMs:0,paused:false};saveT=0;$("pause").textContent="⏸ Pause";
+function startWalk(){if(!cur)return;manual=false;walking=true;document.body.classList.add("walking");walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos,start:Date.now(),pausedMs:0,paused:false};saveT=0;$("pause").textContent="⏸ Pause";
   if(gps)setPos(gps,null,acc);wake(true);$("go").textContent="Abandonner";$("go").className="stop";$("gen").disabled=true;$("banner").style.display="flex";nav();startCam()}
 function finish(saved){if(walk&&walk.paused)togglePause();walking=false;follow=true;$("rc").style.display="none";map.setPadding({top:0,bottom:0,left:0,right:0});document.body.classList.remove("walking");wake(false);$("go").textContent="Démarrer";$("go").className="";$("gen").disabled=false;$("banner").style.display="none";
   if(saved){let n=0,km=0;const ks=new Set();walk.done.forEach(e=>{const k=E[e].k;if(ks.has(k))return;ks.add(k);km+=E[e].len;if(!seen.has(k))n+=E[e].len});
     const mins=Math.max(1,Math.round((Date.now()-walk.start-walk.pausedMs)/60000));
     store.walks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:Date.now(),km:+(km/1000).toFixed(2),nkm:+(n/1000).toFixed(2),min:mins,k:[...ks]});
     saveStore(true);recompute();sv++;refreshSeen();setTimeout(sync,500);
-    msg("Balade terminée, bravo ! "+(n/1000).toFixed(1)+" km de rues ajoutés à ton historique (en orange).");
-    say("Tu es arrivé. Bravo, balade terminée ! Tu as découvert "+kmTxt(n)+" de nouvelles rues.",true)}
+    msg("Balade terminée, bravo ! "+(n/1000).toFixed(1)+" km de rues ajoutés à ton historique (en orange).")}
   else msg("Balade abandonnée : les rues de cette balade ne sont pas enregistrées.");
   walk=null;refreshWalk();LS("derive-walk",null);show(null);map.easeTo({pitch:45,bearing:0,zoom:16,duration:800});soon()}
 function restoreWalk(){const s=LS("derive-walk");if(!s||walking)return false;
@@ -445,133 +466,92 @@ $("go").onclick=()=>{if(!walking){startWalk();return}
   if(confirm("Abandonner la balade ? Les rues de cette balade ne seront pas enregistrées dans ton historique."))finish(false)};
 $("ov").onclick=overview;$("rc").onclick=startCam;
 $("reset").onclick=()=>{if(walking||!confirm("Effacer tout l’historique des rues parcourues ?"))return;ready=null;failKey="";store={resetAt:Date.now(),walks:[],favs:store.favs,notes:store.notes};saveStore(true);closeMenu();recompute();sv++;refreshSeen();show(null);sync();msg("Historique effacé.");soon()};
-// ---------- Guidage vocal (comme Waze) : voix féminine ou masculine ----------
-// Les voix sont celles installées sur le téléphone. S'il n'existe qu'une voix française, la voix masculine est obtenue en la rendant plus grave.
-let VOICE=LS("sway-voice")||"f",VLAST=LS("sway-voice-last")||"f",voices=[],ann=new Set();
-const SS=window.speechSynthesis;
-const FEM=/am[ée]lie|audrey|aur[ée]lie|marie|julie|hortense|denise|[ée]lo[iï]se|vivienne|brigitte|c[ée]leste|coralie|jacqueline|jos[ée]phine|yvette|virginie|\bl[ée]a\b|chlo[ée]|sylvie|caroline|female|femme|fr-x-fra|fr-x-frc|fr-x-vlf/i;
-const MAL=/thomas|nicolas|\bpaul\b|henri|jacques|daniel|claude|alain|antoine|j[ée]r[ôo]me|r[ée]my|yves|guillaume|fabrice|g[ée]rard|olivier|f[ée]lix|mathieu|homme|(^|[^e])male|fr-x-frb|fr-x-frd/i;
-function loadVoices(){try{voices=SS?SS.getVoices().filter(v=>/^fr/i.test(v.lang)):[]}catch(e){voices=[]}}
-if(SS){loadVoices();SS.onvoiceschanged=loadVoices}
-// Qualité d'une voix : les voix « Premium / Améliorée / Natural / Neural / Online / Google » sont bien plus humaines
-function vq(x){const n=x.name+" "+x.voiceURI;let q=0;
-  if(/premium/i.test(n))q+=6;if(/enhanced|am[ée]lior[ée]e|natural|neural|wavenet|studio/i.test(n))q+=5;if(/online/i.test(n))q+=3;if(/google/i.test(n))q+=3;
-  if(x.localService===false)q+=1;if(/compact/i.test(n))q-=2;
-  if(/grand-?m[èe]re|grand-?p[èe]re|grandma|grandpa|rocko|shelley|sandy|\bflo\b|eddy|reed|bahh|bells|boing|bubbles|cellos|wobble|zarvox|trinoids|whisper|albert|bad news|good news|jester|organ|superstar|ralph|fred|junior|kathy/i.test(n))q-=20; // voix gadget
-  if(/fr[-_]FR/i.test(x.lang))q+=1;return q}
-function pickVoice(g){const fr=voices.slice().sort((a,b)=>vq(b)-vq(a)),re=g=="m"?MAL:FEM,other=g=="m"?FEM:MAL,id=x=>x.name+" "+x.voiceURI;
-  let v=fr.find(x=>re.test(id(x))&&!(g=="m"&&FEM.test(id(x)))&&vq(x)>-10);
-  if(v)return{v,pitch:1,q:vq(v)};
-  v=fr.find(x=>!other.test(id(x))&&vq(x)>-10)||fr.find(x=>vq(x)>-10)||fr[0];
-  // pas de vraie voix masculine : on la rend un peu plus grave (sans excès, sinon elle sonne robotique)
-  return{v,pitch:g=="m"?.85:1,q:v?vq(v):0,adj:g=="m"}}
-const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform=="MacIntel"&&navigator.maxTouchPoints>1),isAndroid=/Android/i.test(navigator.userAgent);
-const kmTxt=m=>m>=1000?(Math.round(m/100)/10).toString().replace(".",",")+" kilomètre"+(m>=2000?"s":""):(Math.round(m/10)*10)+" mètres";
-function sysSay(t,urgent){if(!SS)return;try{if(urgent)SS.cancel();const u=new SpeechSynthesisUtterance(t),c=pickVoice(VOICE);
-  u.lang=c.v?c.v.lang:"fr-FR";if(c.v)u.voice=c.v;u.pitch=c.pitch;u.rate=1;u.volume=1;SS.speak(u)}catch(e){}}
-function say(t,urgent){if(VOICE=="off")return;if(nvOn(VOICE))nvSay(VOICE,t,urgent).catch(()=>sysSay(t,urgent));else sysSay(t,urgent)}
-function dirTxt(x){const a=Math.abs(x);return a>150?"fais demi-tour":(a<60?"tourne légèrement ":"tourne ")+(x>0?"à droite":"à gauche")}
-function voiceNav(tk,t,d,nm,rem){if(!walk||walk.paused)return;
-  if(t!==null&&tk>=0){const st=nm?", "+nm:"";
-    const far="Dans 50 mètres, "+dirTxt(t)+st+".",near=dirTxt(t).replace(/^./,c=>c.toUpperCase())+st+".";
-    if(d<=250&&!ann.has("p"+tk)){ann.add("p"+tk);nvPrep(far);nvPrep(near)} // préparation à l'avance
-    if(d<=60&&d>28&&!ann.has("f"+tk)){ann.add("f"+tk);say(far)}
-    else if(d<=22&&!ann.has("n"+tk)){ann.add("n"+tk);ann.add("f"+tk);say(near,true)}}
-  if(rem<=200&&rem>60&&!ann.has("end")){ann.add("end");say("Plus que "+kmTxt(rem)+" avant l’arrivée.")}}
-function setMute(){$("mute").textContent=VOICE=="off"?"🔇":"🔊";$("mVoice").textContent="🔊 Guidage vocal : "+(VOICE=="off"?"désactivé":VOICE=="m"?"voix masculine":"voix féminine")}
-function setVoice(g){if(g!="off"){VLAST=g;LS("sway-voice-last",g)}VOICE=g;LS("sway-voice",g);setMute()}
-$("mute").onclick=()=>{setVoice(VOICE=="off"?VLAST:"off");if(VOICE!="off")say("Guidage vocal activé.",true);else if(SS)SS.cancel()};
-// ---------- Voix naturelles (IA) : Siwis (femme) et Tom (homme), téléchargées une fois et générées sur le téléphone ----------
-// Modèles Piper (rhasspy). Siwis : SIWIS French Speech Synthesis Database, CC BY 4.0. Tom : jeu de données de Tjiho, AGPLv3.
-const NV={f:{name:"Siwis",path:"fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx"},m:{name:"Tom",path:"fr/fr_FR/tom/medium/fr_FR-tom-medium.onnx"}};
-const NV_HF="https://huggingface.co/rhasspy/piper-voices/resolve/main/",NV_ORT="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/",
-  NV_PH="https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize";
-const nvSess={},nvCache=new Map(),nvBusy={};let nvPh=null,nvAudio=null,nvQ=Promise.resolve(),nvGen=0;
-const nvHave=g=>!!LS("sway-nv-"+g),nvOn=g=>(g=="f"||g=="m")&&nvHave(g)&&LS("sway-nv-use")!==0;
-const nvDB=()=>new Promise((ok,ko)=>{const r=indexedDB.open("sway-voices",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
-async function nvGet(k){const d=await nvDB();return new Promise(ok=>{const q=d.transaction("f").objectStore("f").get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}
-async function nvPut(k,v){const d=await nvDB();return new Promise((ok,ko)=>{const t=d.transaction("f","readwrite");t.objectStore("f").put(v,k);t.oncomplete=ok;t.onerror=()=>ko(t.error)})}
-async function nvDel(k){const d=await nvDB();return new Promise(ok=>{const t=d.transaction("f","readwrite");t.objectStore("f").delete(k);t.oncomplete=ok;t.onerror=ok})}
-async function nvFetch(url,prog){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);const tot=+(r.headers.get("Content-Length")||0),rd=r.body&&r.body.getReader();
-  if(!rd)return await r.arrayBuffer();const parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;if(prog)prog(n,tot)}
-  const out=new Uint8Array(n);let o=0;parts.forEach(p=>{out.set(p,o);o+=p.length});return out.buffer}
-async function nvFile(key,url,prog){let b=await nvGet(key);if(b)return b;b=await nvFetch(url,prog);await nvPut(key,b);return b}
-const nvScript=src=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>ko(new Error("script "+src));document.head.appendChild(s)});
-// Téléchargement d'une voix (≈ 63 Mo) + du phonétiseur (≈ 19 Mo, commun aux deux voix)
-async function nvDownload(g,prog){const v=NV[g];let a=0,b=0,c=0;const P=()=>prog&&prog(a+b+c);
-  await Promise.all([nvFile(v.path,NV_HF+v.path,n=>{a=n;P()}),nvFile(v.path+".json",NV_HF+v.path+".json"),
-    nvFile("ph.wasm",NV_PH+".wasm",n=>{b=n;P()}),nvFile("ph.data",NV_PH+".data",n=>{c=n;P()})]);
-  LS("sway-nv-"+g,1);LS("sway-nv-use",1)}
-async function nvRemove(g){await nvDel(NV[g].path);await nvDel(NV[g].path+".json");delete nvSess[g];LS("sway-nv-"+g,null);nvCache.clear()}
-async function nvInit(g){if(nvSess[g])return nvSess[g];if(nvBusy[g])return nvBusy[g];
-  nvBusy[g]=(async()=>{if(!window.ort)await nvScript(NV_ORT+"ort.wasm.min.js");ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=NV_ORT;
-    if(!window.createPiperPhonemize)await nvScript(NV_PH+".js");
-    if(!nvPh){const w=await nvFile("ph.wasm",NV_PH+".wasm"),d=await nvFile("ph.data",NV_PH+".data");nvPh={w:URL.createObjectURL(new Blob([w])),d:URL.createObjectURL(new Blob([d]))}}
-    const v=NV[g],cfg=JSON.parse(new TextDecoder().decode(await nvFile(v.path+".json",NV_HF+v.path+".json"))),model=await nvFile(v.path,NV_HF+v.path);
-    const session=await ort.InferenceSession.create(model,{executionProviders:["wasm"]});nvSess[g]={session,cfg};return nvSess[g]})();
-  try{return await nvBusy[g]}finally{nvBusy[g]=null}}
-function nvPhonemes(text,voice){return new Promise((ok,ko)=>{const to=setTimeout(()=>ko(new Error("phonemize timeout")),15000);
-  createPiperPhonemize({print:l=>{try{clearTimeout(to);ok(JSON.parse(l).phoneme_ids)}catch(e){ko(e)}},printErr:()=>{},
-    locateFile:f=>f.endsWith(".wasm")?nvPh.w:f.endsWith(".data")?nvPh.d:f}).then(m=>m.callMain(["-l",voice,"--input",JSON.stringify([{text}]),"--espeak_data","/espeak-ng-data"])).catch(e=>{clearTimeout(to);ko(e)})})}
-function nvWav(pcm,sr){const n=pcm.length,v=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
-  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
-  for(let i=0,o=44;i<n;i++,o+=2){const x=Math.max(-1,Math.min(1,pcm[i]));v.setInt16(o,x<0?x*32768:x*32767,true)}return new Blob([v.buffer],{type:"audio/wav"})}
-async function nvSynth(g,text){const key=g+"|"+text;if(nvCache.has(key))return nvCache.get(key);
-  const p=(async()=>{const{session,cfg}=await nvInit(g),ids=await nvPhonemes(text,cfg.espeak.voice),inf=cfg.inference||{};
-    const feeds={input:new ort.Tensor("int64",BigInt64Array.from(ids.map(BigInt)),[1,ids.length]),input_lengths:new ort.Tensor("int64",BigInt64Array.from([BigInt(ids.length)]),[1]),
-      scales:new ort.Tensor("float32",Float32Array.from([inf.noise_scale??.667,inf.length_scale??1,inf.noise_w??.8]),[3])};
-    if(cfg.speaker_id_map&&Object.keys(cfg.speaker_id_map).length)feeds.sid=new ort.Tensor("int64",BigInt64Array.from([0n]),[1]);
-    const out=await session.run(feeds),pcm=(out.output||out[session.outputNames[0]]).data;return nvWav(pcm,cfg.audio.sample_rate)})();
-  nvCache.set(key,p);if(nvCache.size>60)nvCache.delete(nvCache.keys().next().value);p.catch(()=>nvCache.delete(key));return p}
-function nvPrep(text){if(VOICE!="off"&&nvOn(VOICE))nvSynth(VOICE,text).catch(()=>{})}
-// Lecture : un seul lecteur audio, débloqué au premier toucher (obligatoire sur iPhone)
-function nvUnlock(){try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
-  if(!nvAudio){nvAudio=new Audio();nvAudio.setAttribute("playsinline","")}
-  try{nvAudio.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";const p=nvAudio.play();if(p)p.catch(()=>{})}catch(e){}}
-document.addEventListener("click",()=>{if(!nvAudio)nvUnlock()},{once:false});
-function nvPlay(blob){return new Promise(ok=>{if(!nvAudio)nvUnlock();const u=URL.createObjectURL(blob);nvAudio.onended=nvAudio.onerror=()=>{URL.revokeObjectURL(u);ok()};
-  nvAudio.src=u;const p=nvAudio.play();if(p)p.catch(()=>{URL.revokeObjectURL(u);ok()})})}
-async function nvSay(g,text,urgent){const gen=urgent?++nvGen:nvGen,blob=nvSynth(g,text);
-  if(urgent){try{nvAudio&&nvAudio.pause()}catch(e){}nvQ=Promise.resolve()}
-  const b=await blob;nvQ=nvQ.then(()=>gen===nvGen?nvPlay(b):null);return nvQ}
-// préchargement de la voix choisie (en arrière-plan) + phrases fréquentes
-setTimeout(()=>{if(VOICE!="off"&&nvOn(VOICE))nvInit(VOICE).then(()=>["Itinéraire recalculé.","C’est reparti !","Balade en pause."].forEach(nvPrep)).catch(()=>{})},4000);
+// Ancien guidage vocal retiré : on libère la place des voix téléchargées et les réglages
+try{indexedDB.deleteDatabase("sway-voices")}catch(e){}["sway-voice","sway-voice-last","sway-nv-f","sway-nv-m","sway-nv-use"].forEach(k=>LS(k,null));
 
-function voicePanel(){const sysName=g=>{const c=pickVoice(g);return c.v?c.v.name+(c.adj?" (ajustée)":""):"voix du téléphone"};
-  const st=g=>nvOn(g)?"✨ Voix naturelle "+NV[g].name+" · installée":"Voix du téléphone : "+sysName(g);
-  const o=(g,t,sub)=>'<button class="opt'+(VOICE==g?" on":"")+'" data-g="'+g+'"><span style="font-size:24px">'+t.split(" ")[0]+'</span><span>'+t.slice(t.indexOf(" ")+1)+'<small>'+sub+'</small></span></button>';
-  const dl=g=>nvHave(g)?'<div class="row" style="margin:-2px 0 10px 4px"><button class="dlx" data-g="'+g+'" style="font-size:13px;padding:6px 10px">Supprimer la voix '+NV[g].name+' (libère 63 Mo)</button></div>'
-    :'<div class="row" style="margin:-2px 0 10px 4px"><button class="p dl" data-g="'+g+'" id="dl'+g+'">⬇ Télécharger la voix naturelle '+NV[g].name+' (≈ '+(nvHave(g=="f"?"m":"f")?63:80)+' Mo)</button></div>';
-  openPanel("🔊 Guidage vocal",o("f","👩 Voix féminine",st("f"))+dl("f")+o("m","👨 Voix masculine",st("m"))+dl("m")+o("off","🔇 Désactivé","Aucune annonce pendant la balade")+
-    '<div class="row" style="margin-top:6px"><button id="vTest">▶ Écouter un exemple</button></div>'+
-    '<p class="empty">✨ <b>Les voix naturelles</b> sont des voix de synthèse modernes, beaucoup plus humaines que les voix du téléphone. Elles se téléchargent une seule fois (Wi-Fi conseillé), puis fonctionnent même sans réseau. Gratuit.</p>'+
-    '<p class="empty">Annonces : départ, chaque virage (à l’approche puis au moment de tourner), lieux culturels, recalcul d’itinéraire, pause et arrivée. Pendant la balade, le bouton 🔊 coupe ou réactive la voix.</p>'+
-    '<p class="empty" style="font-size:12px">Voix Siwis : SIWIS French Speech Synthesis Database (CC BY 4.0). Voix Tom : jeu de données de Tjiho (AGPLv3). Modèles Piper.</p>');
-  $("pBody").querySelectorAll(".opt").forEach(b=>b.onclick=()=>{setVoice(b.dataset.g);voicePanel();if(VOICE!="off")say(VOICE=="m"?"Voix masculine sélectionnée.":"Voix féminine sélectionnée.",true)});
-  $("pBody").querySelectorAll(".dl").forEach(b=>b.onclick=async()=>{const g=b.dataset.g;b.disabled=true;nvUnlock();
-    try{await nvDownload(g,n=>{b.textContent="Téléchargement… "+Math.min(99,Math.round(n/82e6*100))+" %"});b.textContent="Préparation de la voix…";
-      await nvInit(g);setVoice(g);voicePanel();say("Bonjour ! Je suis ta nouvelle voix pour tes balades.",true)}
-    catch(e){b.disabled=false;b.textContent="⚠ Échec du téléchargement · Réessayer";console.error(e)}});
-  $("pBody").querySelectorAll(".dlx").forEach(b=>b.onclick=async()=>{if(!confirm("Supprimer la voix naturelle "+NV[b.dataset.g].name+" de cet appareil ?"))return;await nvRemove(b.dataset.g);voicePanel()});
-  $("vTest").onclick=()=>{nvUnlock();const g=VOICE=="off"?VLAST:VOICE,old=VOICE;VOICE=g;say("Dans 50 mètres, tourne à droite, rue Victor Hugo.",true);VOICE=old}}
-$("mVoice").onclick=()=>{loadVoices();voicePanel()};
-setMute();
+// ---------- Filtres de balade : pauses (lecture, gourmande, toilettes, eau) et pente ----------
+let FL={read:false,food:false,cu:"",diet:"",wc:false,water:false,flat:false,...(LS("sway-filters")||{})};
+const fKey=()=>JSON.stringify(FL);
+const CUIS={francaise:["🇫🇷 Française",/french|regional|crepe|brasserie|bistro/],italienne:["🍕 Italienne / pizza",/italian|pizza|pasta/],
+  orientale:["🥙 Orientale (Maghreb, Liban, Turquie…)",/moroccan|algerian|tunisian|north_african|lebanese|middle_eastern|turkish|kebab|syrian|arab|couscous|falafel|oriental|persian|shawarma/],
+  asiatique:["🍜 Asiatique",/asian|chinese|japanese|sushi|thai|vietnamese|korean|ramen|noodle|wok/],indienne:["🍛 Indienne / pakistanaise",/indian|pakistani|bangladeshi|sri_lankan/],
+  africaine:["🍲 Africaine",/african|senegalese|ethiopian|ivorian|cameroonian/],burger:["🍔 Burger / fast-food",/burger|sandwich|fast_food|chicken|tacos/],
+  cafe:["☕ Café / salon de thé",/coffee|tea|cafe/],boulangerie:["🥐 Boulangerie / pâtisserie",/pastry|cake|bakery|bread|viennoiserie/],glace:["🍦 Glacier",/ice_cream|frozen_yogurt/]};
+const DIETL={halal:"Halal",vegetarian:"Végétarien",vegan:"Végan",gluten_free:"Sans gluten",kosher:"Casher"};
+const CUL={french:"française",italian:"italienne",pizza:"pizza",japanese:"japonaise",sushi:"sushi",chinese:"chinoise",lebanese:"libanaise",moroccan:"marocaine",algerian:"algérienne",
+  tunisian:"tunisienne",turkish:"turque",kebab:"kebab",indian:"indienne",burger:"burger",thai:"thaï",vietnamese:"vietnamienne",korean:"coréenne",asian:"asiatique",coffee_shop:"café",
+  crepe:"crêperie",regional:"régionale",mexican:"mexicaine",greek:"grecque",spanish:"espagnole",african:"africaine",middle_eastern:"orientale",sandwich:"sandwichs",ice_cream:"glaces",
+  tea:"thé",cake:"gâteaux",chicken:"poulet",seafood:"fruits de mer",vegan:"végane",vegetarian:"végétarienne",pasta:"pâtes",tacos:"tacos"};
+function foodTxt(q,short){const cu=(q.cu||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean).map(x=>CUL[x]||x.replace(/_/g," ")).slice(0,2),d=(q.d||"").split(",").filter(Boolean).map(x=>DIETL[x]);
+  const t=[...cu,...d].join(" · ");return short?(t?" ("+t+")":""):t}
+const isRead=q=>q.c=="read"||q.k=="library";
+function foodOk(q){if(q.c!="food")return false;if(FL.diet&&!(q.d||"").split(",").includes(FL.diet))return false;
+  if(FL.cu){const c=CUIS[FL.cu];if(!c)return true;const kk={cafe:"cafe",boulangerie:"bakery|pastry|confectionery",glace:"ice_cream",burger:"fast_food"}[FL.cu];
+    return c[1].test(q.cu||"")||(kk?new RegExp("^("+kk+")$").test(q.k):false)}return true}
+const fMatch=q=>(FL.read&&isRead(q))||(FL.food&&foodOk(q))||(FL.wc&&q.c=="wc")||(FL.water&&q.c=="water");
+const FCAT={read:["📚","un lieu de lecture",isRead],food:["🍽","un restaurant correspondant",foodOk],wc:["🚻","des toilettes publiques",q=>q.c=="wc"],water:["🚰","un point d’eau",q=>q.c=="water"]};
+// lieux candidats pour chaque pause demandée, à une distance compatible avec la durée de la balade
+function stopsNeeded(p0,Lt){const out=[];out.missing=[];
+  for(const c of ["read","food","wc","water"]){if(!FL[c])continue;const f=FCAT[c][2];
+    const list=POIS.filter(q=>f(q)&&dist(p0,[q.la,q.lo])<Lt*.42).map(q=>{const node=nearNode([q.la,q.lo]);return node>=0&&dist(P[node],[q.la,q.lo])<70?{...q,node,dd:dist(p0,[q.la,q.lo])}:null}).filter(Boolean);
+    if(list.length)out.push({c,list});else out.missing.push(FCAT[c][1])}
+  return out}
+function pickStop(list,p0,r){const good=list.filter(q=>q.dd>r*.25&&q.dd<r*1.7),L=good.length?good:list;return L[Math.floor(Math.random()*L.length)]}
+// ---------- Altitude (tuiles terrain AWS, gratuites) ----------
+let ELE=null;
+function climb(ns){if(!ELE)return null;let u=0;for(let i=1;i<ns.length;i++){const d=ELE[ns[i]]-ELE[ns[i-1]];if(d>0)u+=d}return u}
+async function loadDEM(){const g0=gv;if(!P.length)return;ELE=null;let a=90,b=-90,c=180,d=-180;P.forEach(p=>{a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])});
+  const z=14,n=2**z,tx=lo=>(lo+180)/360*n,ty=la=>{const r=la*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n};
+  const x0=Math.floor(tx(c)),x1=Math.floor(tx(d)),y0=Math.floor(ty(b)),y1=Math.floor(ty(a));if((x1-x0+1)*(y1-y0+1)>25)return;
+  const T=new Map();
+  try{await Promise.all([...Array(x1-x0+1)].flatMap((_,i)=>[...Array(y1-y0+1)].map(async(_,j)=>{const x=x0+i,y=y0+j;
+      const r=await fetch("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+z+"/"+x+"/"+y+".png");if(!r.ok)throw 0;
+      const bm=await createImageBitmap(await r.blob()),cv=document.createElement("canvas");cv.width=cv.height=256;const cx=cv.getContext("2d",{willReadFrequently:true});cx.drawImage(bm,0,0);
+      const px=cx.getImageData(0,0,256,256).data,h=new Float32Array(65536);for(let k=0;k<65536;k++)h[k]=px[k*4]*256+px[k*4+1]+px[k*4+2]/256-32768;T.set(x+"/"+y,h)})))}
+  catch(e){return}
+  if(g0!=gv)return;
+  const el=new Float32Array(P.length);P.forEach((p,i)=>{const fx=tx(p[1]),fy=ty(p[0]),x=Math.floor(fx),y=Math.floor(fy),h=T.get(x+"/"+y);if(!h)return;
+    const u=Math.min(254.999,(fx-x)*256),v=Math.min(254.999,(fy-y)*256),i0=Math.floor(u),j0=Math.floor(v),du=u-i0,dv=v-j0,at=(ii,jj)=>h[jj*256+ii];
+    el[i]=at(i0,j0)*(1-du)*(1-dv)+at(i0+1,j0)*du*(1-dv)+at(i0,j0+1)*(1-du)*dv+at(i0+1,j0+1)*du*dv});
+  ELE=el;E.forEach(e=>{e.g=Math.abs(el[e.b]-el[e.a])/Math.max(e.len,25)});
+  if(FL.flat){ready=null;failKey="";soon()}if(cur&&!walking){$("sV").textContent="+"+Math.round(climb(cur.ns))+" m"}}
+// ---------- Panneau des filtres ----------
+function setChips(){const t=[];if(FL.read)t.push("📚 Lecture");if(FL.food)t.push("🍽 "+([CUIS[FL.cu]&&CUIS[FL.cu][0].replace(/^\S+ /,"").replace(/ \(.*\)/,""),DIETL[FL.diet]].filter(Boolean).join(", ")||"Gourmande"));
+  if(FL.wc)t.push("🚻 Toilettes");if(FL.water)t.push("🚰 Eau");if(FL.flat)t.push("⛰ Plat");
+  $("fchips").textContent=t.length?"Filtres : "+t.join(" · "):"";$("fchips").style.display=t.length?"block":"none";
+  $("flt").textContent=t.length?"🎛 Filtres ("+t.length+")":"🎛 Filtres";$("flt").className=t.length?"on":""}
+function filterPanel(){const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":"")+'" data-k="'+k+'"><span style="font-size:24px">'+ic+'</span><span style="flex:1">'+t+'<small>'+sub+'</small></span><span style="font-size:20px">'+(FL[k]?"✅":"⬜")+'</span></button>';
+  const opt=(o,v)=>Object.entries(o).map(([k,l])=>'<option value="'+k+'"'+(v==k?" selected":"")+'>'+(Array.isArray(l)?l[0]:l)+'</option>').join("");
+  openPanel("🎛 Filtres de balade",tg("read","📚","Pause lecture","La balade passe par une bibliothèque, une médiathèque, une boîte à livres ou un parc calme")+
+    tg("food","🍽","Pause gourmande","La balade passe par un restaurant, un café, une boulangerie…")+
+    (FL.food?'<div class="fsel"><select id="fCu"><option value="">Toutes les cuisines</option>'+opt(CUIS,FL.cu)+'</select><select id="fDiet"><option value="">Aucune restriction</option>'+opt(DIETL,FL.diet)+'</select></div>':"")+
+    tg("wc","🚻","Toilettes publiques","La balade passe par des toilettes publiques")+tg("water","🚰","Point d’eau","La balade passe par une fontaine d’eau potable")+
+    tg("flat","⛰","Le plus plat possible","Évite les rues en pente (montées et descentes)")+
+    '<div class="row" style="margin-top:8px"><button class="p" id="fGo">Appliquer et proposer une balade</button><button id="fNone">Tout désactiver</button></div>'+
+    '<p class="empty">Les lieux viennent d’OpenStreetMap : un restaurant sans type de cuisine ou sans mention « halal », « végétarien »… renseignée ne peut pas être retenu par ces filtres. L’altitude vient des tuiles terrain AWS (précision d’environ 30 m).</p>');
+  $("pBody").querySelectorAll(".opt").forEach(b=>b.onclick=()=>{FL[b.dataset.k]=!FL[b.dataset.k];saveF();filterPanel()});
+  if($("fCu"))$("fCu").onchange=e=>{FL.cu=e.target.value;saveF()};if($("fDiet"))$("fDiet").onchange=e=>{FL.diet=e.target.value;saveF()};
+  $("fNone").onclick=()=>{FL={read:false,food:false,cu:"",diet:"",wc:false,water:false,flat:false};saveF();filterPanel()};
+  $("fGo").onclick=()=>{$("panel").style.display="none";$("gen").click()}}
+function saveF(){LS("sway-filters",FL);ready=null;failKey="";setChips();refreshPois();soon()}
+$("flt").onclick=filterPanel;setChips();
 
 // ---------- Lieux culturels : fiche, favoris, commentaires ----------
 const KIND={museum:["🏛","Musée"],gallery:["🖼","Galerie d’art"],attraction:["⭐","Lieu à voir"],artwork:["🗿","Œuvre d’art"],viewpoint:["👁","Point de vue"],
   theatre:["🎭","Théâtre"],arts_centre:["🎨","Centre culturel"],library:["📚","Bibliothèque"],place_of_worship:["⛪","Lieu de culte"],fountain:["⛲","Fontaine"],
   "h:monument":["🏛","Monument"],"h:memorial":["🕯","Mémorial"],"h:castle":["🏰","Château"],"h:ruins":["🏚","Ruines"],"h:archaeological_site":["⛏","Site archéologique"],
-  "h:church":["⛪","Église historique"],"h:building":["🏛","Bâtiment historique"],"h:fort":["🏰","Fort"],"h:city_gate":["🚪","Porte historique"]};
+  "h:church":["⛪","Église historique"],restaurant:["🍽","Restaurant"],cafe:["☕","Café"],fast_food:["🍔","Restauration rapide"],ice_cream:["🍦","Glacier"],bakery:["🥖","Boulangerie"],pastry:["🧁","Pâtisserie"],confectionery:["🍬","Confiserie"],toilets:["🚻","Toilettes publiques"],drinking_water:["🚰","Point d’eau potable"],park:["🌳","Parc"],garden:["🌷","Jardin"],public_bookcase:["📖","Boîte à livres"],"h:building":["🏛","Bâtiment historique"],"h:fort":["🏰","Fort"],"h:city_gate":["🚪","Porte historique"]};
 const kindOf=k=>KIND[k]||(String(k).startsWith("h:")?["🏛","Lieu historique"]:["📍","Lieu culturel"]);
 const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const isFav=id=>store.favs[id]&&!store.favs[id].del;
 const noteOf=id=>store.notes[id]&&!store.notes[id].del?store.notes[id].x:"";
-function refreshPois(){const on=new Set(cur&&cur.pois?cur.pois.map(q=>q.id):[]),m=new Map();POIS.forEach(q=>m.set(q.id,q));
+function refreshPois(){const on=new Set(cur&&cur.pois?cur.pois.map(q=>q.id):[]),stp=cur&&cur.stopIds||new Set(),m=new Map();
+  POIS.forEach(q=>{if(q.c=="cult"||on.has(q.id)||fMatch(q))m.set(q.id,q)}); // services (resto, toilettes…) affichés seulement si un filtre les demande
   for(const id in store.favs)if(isFav(id)&&!m.has(id))m.set(id,{id,...store.favs[id]}); // favoris hors de la zone chargée
-  setSrc("pois",{type:"FeatureCollection",features:[...m.values()].map(q=>({type:"Feature",properties:{id:q.id,n:q.n,fav:!!isFav(q.id),on:on.has(q.id)},geometry:{type:"Point",coordinates:[q.lo,q.la]}}))})}
+  setSrc("pois",{type:"FeatureCollection",features:[...m.values()].map(q=>({type:"Feature",properties:{id:q.id,n:q.n,fav:!!isFav(q.id),on:on.has(q.id),st:stp.has(q.id),am:(q.c||"cult")!="cult"},geometry:{type:"Point",coordinates:[q.lo,q.la]}}))})}
 let cardP=null;
 function openCard(q){cardP=q;const[e,l]=kindOf(q.k),d=pos?dist(pos,[q.la,q.lo]):null,c=$("card");closeMenu();
-  c.innerHTML='<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><div class="k">'+e+" "+l+(d!=null?" · à "+(d>=1000?(d/1000).toFixed(1)+" km":Math.round(d/10)*10+" m"):"")+'</div><h2>'+esc(q.n)+'</h2></div><button class="x" id="cClose" aria-label="Fermer">✕</button></div>'+
+  c.innerHTML='<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><div class="k">'+e+" "+l+(d!=null?" · à "+(d>=1000?(d/1000).toFixed(1)+" km":Math.round(d/10)*10+" m"):"")+'</div><h2>'+esc(q.n)+'</h2>'+(q.c=="food"&&foodTxt(q)?'<div class="k" style="margin:-4px 0 8px">'+esc(foodTxt(q))+'</div>':"")+'</div><button class="x" id="cClose" aria-label="Fermer">✕</button></div>'+
     '<div class="row"><button id="cFav" class="'+(isFav(q.id)?"p":"")+'">'+(isFav(q.id)?"★ Dans mes favoris":"☆ Ajouter aux favoris")+'</button></div>'+
     '<textarea id="cNote" placeholder="Ton commentaire sur ce lieu (visite, impressions…)">'+esc(noteOf(q.id))+'</textarea>'+
     '<div class="row" style="margin:8px 0 0"><button id="cSave">Enregistrer le commentaire</button></div>';
@@ -584,11 +564,12 @@ function closeCard(){$("card").style.display="none";cardP=null}
 let toastT=0;
 function toast(html,onTap){const t=$("toast");t.innerHTML=html;t.style.display="block";t.onclick=()=>{t.style.display="none";if(onTap)onTap()};clearTimeout(toastT);toastT=setTimeout(()=>t.style.display="none",9000)}
 function nearPoi(p){if(!cur||!cur.pois)return;for(const q of cur.pois){if(cur.seenP.has(q.id))continue;if(dist(p,[q.la,q.lo])<45){cur.seenP.add(q.id);const[e,l]=kindOf(q.k);
-  say("Tu passes devant : "+q.n+".");toast(e+" Tu passes devant : <b>"+esc(q.n)+"</b><br><small>"+l+" · touche pour voir la fiche</small>",()=>openCard(q));break}}}
+  const head=q.c=="food"?"Ta pause gourmande":q.c=="read"||(cur.stopIds&&cur.stopIds.has(q.id)&&q.k=="library")?"Ta pause lecture":q.c=="wc"?"Toilettes publiques":q.c=="water"?"Point d’eau potable":"Tu passes devant";
+  toast(e+" "+head+" : <b>"+esc(q.n)+"</b><br><small>"+l+" · touche pour voir la fiche</small>",()=>openCard(q));break}}}
 // ---------- Pause ----------
 function togglePause(){if(!walk)return;walk.paused=!walk.paused;
-  if(walk.paused){walk.pauseT=Date.now();$("pause").textContent="▶ Reprendre";document.body.classList.add("paused");$("bArrow").textContent="⏸";$("bDist").textContent="En pause";$("bName").textContent="Touche « Reprendre » pour continuer";msg("Balade en pause : rien n’est compté pendant la pause.");wake(false);say("Balade en pause.",true)}
-  else{walk.pausedMs+=Date.now()-walk.pauseT;walk.lastP=pos;$("pause").textContent="⏸ Pause";document.body.classList.remove("paused");wake(true);say("C’est reparti !",true);nav()}
+  if(walk.paused){walk.pauseT=Date.now();$("pause").textContent="▶ Reprendre";document.body.classList.add("paused");$("bArrow").textContent="⏸";$("bDist").textContent="En pause";$("bName").textContent="Touche « Reprendre » pour continuer";msg("Balade en pause : rien n’est compté pendant la pause.");wake(false)}
+  else{walk.pausedMs+=Date.now()-walk.pauseT;walk.lastP=pos;$("pause").textContent="⏸ Pause";document.body.classList.remove("paused");wake(true);nav()}
   saveT=0;saveWalk()}
 $("pause").onclick=togglePause;
 // ---------- Menu ----------

@@ -12,7 +12,7 @@ h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}
 </head>
 <body>
 <h1>Règles de confidentialité de Sway</h1>
-<p class="date">Dernière mise à jour : 3 décembre 2026 (favoris, commentaires et statistiques)</p>
+<p class="date">Dernière mise à jour : 3 décembre 2026 (filtres de balade)</p>
 
 <p>Sway est une application web gratuite qui propose des balades à pied dans des rues que vous n’avez jamais parcourues. Cette page explique quelles données l’application utilise, où elles sont gardées et comment les supprimer.</p>
 
@@ -23,6 +23,7 @@ h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}
 <p>Sway utilise la position de votre appareil, uniquement avec votre autorisation, pour afficher la carte, proposer une balade autour de vous et vous guider. Votre position n’est ni enregistrée sur un serveur ni transmise à l’éditeur de Sway. La dernière position connue est gardée sur votre appareil pour ouvrir la carte plus vite.</p>
 
 <h2>Votre historique de balades</h2>
+<p>Vos choix de filtres (pauses, type de cuisine, restriction alimentaire, pente) sont gardés uniquement sur votre appareil, pour vous proposer des balades adaptées.</p>
 <p>Quand une balade est terminée, Sway enregistre les rues parcourues, la date, la distance et la durée, pour afficher vos statistiques. Si vous ajoutez un lieu à vos favoris ou écrivez un commentaire sur un lieu, Sway enregistre aussi ce lieu et votre commentaire. Ces informations sont gardées dans le stockage de votre navigateur, sur votre appareil.</p>
 
 <h2>Connexion avec Google (facultative)</h2>
@@ -38,11 +39,11 @@ h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}
 <p>Pour fonctionner, Sway télécharge des données publiques auprès de services tiers. Comme pour toute page web, ces services reçoivent l’adresse IP de votre appareil et la zone de carte demandée :</p>
 <ul>
 <li><strong>OpenFreeMap</strong> : affichage du fond de carte ;</li>
-<li><strong>Overpass API (OpenStreetMap)</strong> : téléchargement des rues et des lieux culturels autour de vous ;</li>
-<li><strong>jsDelivr</strong> : chargement des bibliothèques d’affichage de la carte et de génération des voix ;</li>
+<li><strong>Overpass API (OpenStreetMap)</strong> : téléchargement des rues et des lieux autour de vous (lieux culturels, restaurants, toilettes, points d’eau, parcs) ;</li>
+<li><strong>Terrain Tiles (AWS Open Data, données Mapzen)</strong> : altitude des rues, pour afficher le dénivelé et proposer des balades plus plates ;</li>
+<li><strong>jsDelivr</strong> : chargement de la bibliothèque d’affichage de la carte ;</li>
 <li><strong>GitHub Pages</strong> : hébergement de l’application ;</li>
 <li><strong>Google</strong> : connexion et Google Drive, seulement si vous vous connectez.</li>
-<li><strong>Hugging Face</strong> : téléchargement des voix naturelles (Siwis, Tom), seulement si vous choisissez de les installer. Une fois téléchargées, ces voix sont gardées sur votre appareil et le texte des annonces n’est jamais envoyé à un serveur : la voix est générée sur votre téléphone.</li>
 </ul>
 <p>Sway n’utilise aucun cookie publicitaire, aucun outil de mesure d’audience et ne vend aucune donnée.</p>
 
@@ -53,9 +54,6 @@ h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}
 <li><strong>Retirer l’accès de Sway à votre compte Google :</strong> rendez-vous sur <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
 <li><strong>Sur l’appareil :</strong> effacer les données de navigation du site supprime tout ce que Sway y a enregistré.</li>
 </ul>
-
-<h2>Crédits des voix</h2>
-<p>Voix « Siwis » : modèle Piper entraîné sur la SIWIS French Speech Synthesis Database (licence CC BY 4.0). Voix « Tom » : modèle Piper entraîné sur le jeu de données de Tjiho (licence AGPLv3). Modèles publiés par le projet Rhasspy Piper.</p>
 
 <h2>Contact</h2>
 <p>Pour toute question sur ces règles : <a href="mailto:amineadmane10@gmail.com">amineadmane10@gmail.com</a>.</p>
