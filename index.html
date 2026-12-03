@@ -43,7 +43,8 @@ body.walking #brand,body.walking #menuBtn{display:none}
 #card .k{font-size:13px;color:#5d6b80}#card h2{font-size:19px;margin:2px 0 8px}
 textarea{width:100%;font:inherit;font-size:16px;border:1px solid #cdd5e0;border-radius:10px;padding:8px;min-height:64px;resize:vertical}
 #toast{position:fixed;left:12px;right:12px;max-width:520px;margin:auto;top:calc(96px + env(safe-area-inset-top,0px));z-index:9;background:#14213d;color:#fff;border-radius:12px;padding:12px 14px;display:none;box-shadow:0 6px 20px #0005;font-size:15px}
-#pause{display:none}body.walking #pause{display:block;padding:8px}
+#pause,#mute{display:none}body.walking #pause,body.walking #mute{display:block;padding:8px}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0 0 8px;padding:14px;border-radius:12px;background:#f4f6f9;border:2px solid transparent;font-size:16px}.opt.on{border-color:#7c4dff;background:#f5f3ff;font-weight:600}.opt small{display:block;font-weight:400;color:#5d6b80;font-size:13px}
 body.paused #banner{background:#5d6b80}
 #acc{font-weight:400;font-size:12px;color:#c77700;margin-left:6px}
 #msg{margin:2px 0 8px;color:#5d6b80;font-size:13px;min-height:2.6em}
@@ -72,6 +73,7 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
   <button id="acct" class="mi">☁ Se connecter avec Google</button>
   <button id="mStats" class="mi">📊 Mes statistiques</button>
   <button id="mFavs" class="mi">★ Mes lieux favoris</button>
+  <button id="mVoice" class="mi">🔊 Guidage vocal</button>
   <button id="reset" class="mi">🗑 Effacer l’historique des rues</button>
   <a class="mi" href="presentation.html">ℹ️ À propos de Sway</a>
   <a class="mi" href="confidentialite.html">🔒 Confidentialité</a>
@@ -88,7 +90,7 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
     <select id="pace"><option value="4">4 km/h</option><option value="5" selected>5 km/h</option><option value="6">6 km/h</option></select>
     <button id="loc">Ma position</button>
   </div>
-  <div class="row"><button class="p" id="gen">Proposer une balade</button><button id="ov">Vue d’ensemble</button><button id="pause">⏸ Pause</button><button id="go" disabled>Démarrer</button></div>
+  <div class="row"><button class="p" id="gen">Proposer une balade</button><button id="ov">Vue d’ensemble</button><button id="mute" aria-label="Guidage vocal">🔊</button><button id="pause">⏸ Pause</button><button id="go" disabled>Démarrer</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
@@ -318,12 +320,13 @@ const doneLen=()=>{const k=new Set();let s=0;walk.done.forEach(e=>{if(!k.has(E[e
 function reroute(){const s=nearNode(pos);if(s<0)return;let bj=-1,bs=1e12;
   for(let j=walk.ri+1;j<cur.ns.length;j++){const sc=dist(pos,P[cur.ns[j]])+.5*Math.max(0,cur.cum[j]-walk.along);if(sc<bs){bs=sc;bj=j}}
   if(bj<0)return;const p=route(s,cur.ns[bj],baseCost);if(!p)return;
-  cur=prepRoute({...cur,es:[...p.es,...cur.es.slice(bj)],ns:[...p.ns,...cur.ns.slice(bj+1)]});walk.ri=0;walk.along=0;walk.off=0;drawRoute();walk.rr=Date.now()}
+  cur=prepRoute({...cur,es:[...p.es,...cur.es.slice(bj)],ns:[...p.ns,...cur.ns.slice(bj+1)]});walk.ri=0;walk.along=0;walk.off=0;drawRoute();walk.rr=Date.now();say("Itinéraire recalculé.",true)}
 function nav(){if(!cur||!walk)return;const es=cur.es,ns=cur.ns,ri=walk.ri,rem=Math.max(0,cur.total-walk.along),m=Math.round(rem/(+$("pace").value*1000/60));
-  let d=ri+1<ns.length?dist(pos,P[ns[ri+1]]):rem,t=null,nm="";
+  let d=ri+1<ns.length?dist(pos,P[ns[ri+1]]):rem,t=null,nm="",tk=-1;
   for(let i=ri+1;i<ns.length-1;i++){const a=brg(P[ns[i-1]],P[ns[i]]),b=brg(P[ns[i]],P[ns[i+1]]),x=((b-a+540)%360)-180;
-    if(Math.abs(x)>35&&(E[es[i]].nm!=E[es[i-1]].nm||Math.abs(x)>70)){t=x;nm=E[es[i]].nm;break}d+=E[es[i]].len}
+    if(Math.abs(x)>35&&(E[es[i]].nm!=E[es[i-1]].nm||Math.abs(x)>70)){t=x;nm=E[es[i]].nm;tk=ns[i];break}d+=E[es[i]].len}
   if(t===null){d=rem;nm="Arrivée"}
+  voiceNav(tk,t,d,nm,rem);
   $("bArrow").textContent=t===null?"⚑":Math.abs(t)>150?"↶":t>0?"↱":"↰";
   $("bDist").textContent=d>=1000?(d/1000).toFixed(1)+" km":(Math.round(d/10)*10)+" m";
   $("bName").textContent=nm||"Continue tout droit";
@@ -362,14 +365,15 @@ function setPos(p,h,a){const prev=pos;pos=p;if(a!=null)acc=a;LS("derive-last",p)
   if(walking&&cur){if(walk.paused)return; // en pause : rien n'est compté
     track(p,acc);if(walking){nav();refreshWalk();saveWalk();nearPoi(p)}return}
   if(E.length&&!loading){if(gc&&dist(gc,p)+needR()*.8>gR)ensure().then(r=>{if(r)soon()}).catch(()=>{});else if(!okReady(ready))soon()}}
-function startWalk(){if(!cur)return;manual=false;walking=true;document.body.classList.add("walking");walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos,start:Date.now(),pausedMs:0,paused:false};saveT=0;$("pause").textContent="⏸ Pause";
+function startWalk(){if(!cur)return;manual=false;walking=true;document.body.classList.add("walking");ann=new Set();say("C’est parti pour "+kmTxt(cur.total)+", environ "+Math.round(cur.total/(+$("pace").value*1000/60))+" minutes.",true);walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos,start:Date.now(),pausedMs:0,paused:false};saveT=0;$("pause").textContent="⏸ Pause";
   if(gps)setPos(gps,null,acc);wake(true);$("go").textContent="Abandonner";$("go").className="stop";$("gen").disabled=true;$("banner").style.display="flex";nav();startCam()}
 function finish(saved){if(walk&&walk.paused)togglePause();walking=false;follow=true;$("rc").style.display="none";map.setPadding({top:0,bottom:0,left:0,right:0});document.body.classList.remove("walking");wake(false);$("go").textContent="Démarrer";$("go").className="";$("gen").disabled=false;$("banner").style.display="none";
   if(saved){let n=0,km=0;const ks=new Set();walk.done.forEach(e=>{const k=E[e].k;if(ks.has(k))return;ks.add(k);km+=E[e].len;if(!seen.has(k))n+=E[e].len});
     const mins=Math.max(1,Math.round((Date.now()-walk.start-walk.pausedMs)/60000));
     store.walks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:Date.now(),km:+(km/1000).toFixed(2),nkm:+(n/1000).toFixed(2),min:mins,k:[...ks]});
     saveStore(true);recompute();sv++;refreshSeen();setTimeout(sync,500);
-    msg("Balade terminée, bravo ! "+(n/1000).toFixed(1)+" km de rues ajoutés à ton historique (en orange).")}
+    msg("Balade terminée, bravo ! "+(n/1000).toFixed(1)+" km de rues ajoutés à ton historique (en orange).");
+    say("Tu es arrivé. Bravo, balade terminée ! Tu as découvert "+kmTxt(n)+" de nouvelles rues.",true)}
   else msg("Balade abandonnée : les rues de cette balade ne sont pas enregistrées.");
   walk=null;refreshWalk();LS("derive-walk",null);show(null);map.easeTo({pitch:45,bearing:0,zoom:16,duration:800});soon()}
 function restoreWalk(){const s=LS("derive-walk");if(!s||walking)return false;
@@ -441,6 +445,43 @@ $("go").onclick=()=>{if(!walking){startWalk();return}
   if(confirm("Abandonner la balade ? Les rues de cette balade ne seront pas enregistrées dans ton historique."))finish(false)};
 $("ov").onclick=overview;$("rc").onclick=startCam;
 $("reset").onclick=()=>{if(walking||!confirm("Effacer tout l’historique des rues parcourues ?"))return;ready=null;failKey="";store={resetAt:Date.now(),walks:[],favs:store.favs,notes:store.notes};saveStore(true);closeMenu();recompute();sv++;refreshSeen();show(null);sync();msg("Historique effacé.");soon()};
+// ---------- Guidage vocal (comme Waze) : voix féminine ou masculine ----------
+// Les voix sont celles installées sur le téléphone. S'il n'existe qu'une voix française, la voix masculine est obtenue en la rendant plus grave.
+let VOICE=LS("sway-voice")||"f",VLAST=LS("sway-voice-last")||"f",voices=[],ann=new Set();
+const SS=window.speechSynthesis;
+const FEM=/am[ée]lie|audrey|aur[ée]lie|marie|julie|hortense|denise|[ée]lo[iï]se|vivienne|brigitte|c[ée]leste|coralie|jacqueline|jos[ée]phine|yvette|virginie|\bl[ée]a\b|chlo[ée]|sylvie|caroline|female|femme|fr-x-fra|fr-x-frc|fr-x-vlf/i;
+const MAL=/thomas|nicolas|\bpaul\b|henri|jacques|daniel|claude|alain|antoine|j[ée]r[ôo]me|r[ée]my|yves|guillaume|fabrice|g[ée]rard|olivier|f[ée]lix|mathieu|homme|(^|[^e])male|fr-x-frb|fr-x-frd/i;
+function loadVoices(){try{voices=SS?SS.getVoices().filter(v=>/^fr/i.test(v.lang)):[]}catch(e){voices=[]}}
+if(SS){loadVoices();SS.onvoiceschanged=loadVoices}
+function pickVoice(g){const fr=voices.slice().sort((a,b)=>(/fr[-_]FR/i.test(b.lang)-/fr[-_]FR/i.test(a.lang))||(b.localService-a.localService));
+  const re=g=="m"?MAL:FEM,other=g=="m"?FEM:MAL;
+  let v=fr.find(x=>re.test(x.name+" "+x.voiceURI)&&!(g=="m"&&FEM.test(x.name+" "+x.voiceURI)));
+  if(v)return{v,pitch:1};
+  v=fr.find(x=>!other.test(x.name+" "+x.voiceURI))||fr[0];   // voix par défaut, ajustée
+  return{v,pitch:g=="m"?.72:1.12}}
+const kmTxt=m=>m>=1000?(Math.round(m/100)/10).toString().replace(".",",")+" kilomètre"+(m>=2000?"s":""):(Math.round(m/10)*10)+" mètres";
+function say(t,urgent){if(VOICE=="off"||!SS)return;try{if(urgent)SS.cancel();const u=new SpeechSynthesisUtterance(t),c=pickVoice(VOICE);
+  u.lang=c.v?c.v.lang:"fr-FR";if(c.v)u.voice=c.v;u.pitch=c.pitch;u.rate=1.02;u.volume=1;SS.speak(u)}catch(e){}}
+function dirTxt(x){const a=Math.abs(x);return a>150?"fais demi-tour":(a<60?"tourne légèrement ":"tourne ")+(x>0?"à droite":"à gauche")}
+function voiceNav(tk,t,d,nm,rem){if(!walk||walk.paused)return;
+  if(t!==null&&tk>=0){const st=nm?", "+nm:"";
+    if(d<=70&&d>28&&!ann.has("f"+tk)){ann.add("f"+tk);say("Dans "+(Math.round(d/10)*10)+" mètres, "+dirTxt(t)+st+".")}
+    else if(d<=22&&!ann.has("n"+tk)){ann.add("n"+tk);ann.add("f"+tk);say(dirTxt(t).replace(/^./,c=>c.toUpperCase())+st+".",true)}}
+  if(rem<=200&&rem>60&&!ann.has("end")){ann.add("end");say("Plus que "+kmTxt(rem)+" avant l’arrivée.")}}
+function setMute(){$("mute").textContent=VOICE=="off"?"🔇":"🔊";$("mVoice").textContent="🔊 Guidage vocal : "+(VOICE=="off"?"désactivé":VOICE=="m"?"voix masculine":"voix féminine")}
+function setVoice(g){if(g!="off"){VLAST=g;LS("sway-voice-last",g)}VOICE=g;LS("sway-voice",g);setMute()}
+$("mute").onclick=()=>{setVoice(VOICE=="off"?VLAST:"off");if(VOICE!="off")say("Guidage vocal activé.",true);else if(SS)SS.cancel()};
+function voicePanel(){const o=(g,t,sub)=>'<button class="opt'+(VOICE==g?" on":"")+'" data-g="'+g+'"><span style="font-size:24px">'+t.split(" ")[0]+'</span><span>'+t.slice(t.indexOf(" ")+1)+'<small>'+sub+'</small></span></button>';
+  const nm=g=>{const c=pickVoice(g);return c.v?c.v.name+(c.pitch!=1?" (ajustée)":""):"voix du téléphone"};
+  openPanel("🔊 Guidage vocal",o("f","👩 Voix féminine",nm("f"))+o("m","👨 Voix masculine",nm("m"))+o("off","🔇 Désactivé","Aucune annonce pendant la balade")+
+    '<div class="row" style="margin-top:6px"><button class="p" id="vTest">▶ Écouter un exemple</button></div>'+
+    '<p class="empty">Annonces : départ, chaque virage (à l’approche puis au moment de tourner), lieux culturels, recalcul d’itinéraire, pause et arrivée. Pendant la balade, le bouton 🔊 coupe ou réactive la voix.</p>'+
+    (voices.length?'':'<p class="empty">Aucune voix française n’a été trouvée sur cet appareil : la voix par défaut du téléphone sera utilisée.</p>'));
+  $("pBody").querySelectorAll(".opt").forEach(b=>b.onclick=()=>{setVoice(b.dataset.g);voicePanel();if(VOICE!="off")say(VOICE=="m"?"Voix masculine sélectionnée.":"Voix féminine sélectionnée.",true)});
+  $("vTest").onclick=()=>{const g=VOICE=="off"?VLAST:VOICE,old=VOICE;VOICE=g;say("Dans 50 mètres, tourne à droite, rue Victor Hugo.",true);VOICE=old}}
+$("mVoice").onclick=()=>{loadVoices();voicePanel()};
+setMute();
+
 // ---------- Lieux culturels : fiche, favoris, commentaires ----------
 const KIND={museum:["🏛","Musée"],gallery:["🖼","Galerie d’art"],attraction:["⭐","Lieu à voir"],artwork:["🗿","Œuvre d’art"],viewpoint:["👁","Point de vue"],
   theatre:["🎭","Théâtre"],arts_centre:["🎨","Centre culturel"],library:["📚","Bibliothèque"],place_of_worship:["⛪","Lieu de culte"],fountain:["⛲","Fontaine"],
@@ -468,11 +509,11 @@ function closeCard(){$("card").style.display="none";cardP=null}
 let toastT=0;
 function toast(html,onTap){const t=$("toast");t.innerHTML=html;t.style.display="block";t.onclick=()=>{t.style.display="none";if(onTap)onTap()};clearTimeout(toastT);toastT=setTimeout(()=>t.style.display="none",9000)}
 function nearPoi(p){if(!cur||!cur.pois)return;for(const q of cur.pois){if(cur.seenP.has(q.id))continue;if(dist(p,[q.la,q.lo])<45){cur.seenP.add(q.id);const[e,l]=kindOf(q.k);
-  toast(e+" Tu passes devant : <b>"+esc(q.n)+"</b><br><small>"+l+" · touche pour voir la fiche</small>",()=>openCard(q));break}}}
+  say("Tu passes devant : "+q.n+".");toast(e+" Tu passes devant : <b>"+esc(q.n)+"</b><br><small>"+l+" · touche pour voir la fiche</small>",()=>openCard(q));break}}}
 // ---------- Pause ----------
 function togglePause(){if(!walk)return;walk.paused=!walk.paused;
-  if(walk.paused){walk.pauseT=Date.now();$("pause").textContent="▶ Reprendre";document.body.classList.add("paused");$("bArrow").textContent="⏸";$("bDist").textContent="En pause";$("bName").textContent="Touche « Reprendre » pour continuer";msg("Balade en pause : rien n’est compté pendant la pause.");wake(false)}
-  else{walk.pausedMs+=Date.now()-walk.pauseT;walk.lastP=pos;$("pause").textContent="⏸ Pause";document.body.classList.remove("paused");wake(true);nav()}
+  if(walk.paused){walk.pauseT=Date.now();$("pause").textContent="▶ Reprendre";document.body.classList.add("paused");$("bArrow").textContent="⏸";$("bDist").textContent="En pause";$("bName").textContent="Touche « Reprendre » pour continuer";msg("Balade en pause : rien n’est compté pendant la pause.");wake(false);say("Balade en pause.",true)}
+  else{walk.pausedMs+=Date.now()-walk.pauseT;walk.lastP=pos;$("pause").textContent="⏸ Pause";document.body.classList.remove("paused");wake(true);say("C’est reparti !",true);nav()}
   saveT=0;saveWalk()}
 $("pause").onclick=togglePause;
 // ---------- Menu ----------
