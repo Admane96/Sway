@@ -29,6 +29,8 @@ button:disabled{opacity:.45}
 /* Pendant la navigation : bloc du bas réduit au strict minimum pour laisser voir la flèche */
 body.walking .stats,body.walking #opts,body.walking #gen,body.walking #reset{display:none}
 body.walking #sheet{padding-top:8px}body.walking #street{font-size:15px}body.walking #msg{min-height:0;margin-bottom:6px}
+#ov{display:none}body.walking #ov{display:block;padding:8px}
+#rc{display:none;position:fixed;right:14px;z-index:6;background:#fff;font-weight:600;box-shadow:0 3px 12px #0004;border-color:#fff}
 body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 .stats{display:flex;gap:16px;margin-bottom:8px}.stats b{display:block;font-size:18px}.stats span{font-size:12px;color:#5d6b80}
 </style>
@@ -36,6 +38,7 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 <body>
 <div id="map"></div>
 <div id="banner"><span id="bArrow">↑</span><div><b id="bDist">–</b><span id="bName"></span></div></div>
+<button id="rc">◎ Recentrer</button>
 <div id="sheet">
   <p id="street">Localisation en cours…<span id="acc"></span></p>
   <p id="msg">Autorise la position, ou touche la carte pour choisir ton départ.</p>
@@ -45,7 +48,7 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
     <select id="pace"><option value="4">4 km/h</option><option value="5" selected>5 km/h</option><option value="6">6 km/h</option></select>
     <button id="loc">Ma position</button>
   </div>
-  <div class="row"><button class="p" id="gen">Proposer une balade</button><button id="go" disabled>Démarrer</button><button id="reset">Effacer l’historique</button></div>
+  <div class="row"><button class="p" id="gen">Proposer une balade</button><button id="ov">Vue d’ensemble</button><button id="go" disabled>Démarrer</button><button id="reset">Effacer l’historique</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
@@ -266,21 +269,40 @@ function nav(){if(!cur||!walk)return;const es=cur.es,ns=cur.ns,ri=walk.ri,rem=Ma
   msg((Date.now()-(walk.rr||0)<8000?"Itinéraire recalculé. ":"")+"Reste "+(rem/1000).toFixed(1)+" km · "+m+" min · arrivée "+new Date(Date.now()+m*60000).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+" · "+(doneLen()/1000).toFixed(1)+" km parcourus")}
 // place la flèche aux 2/3 de la zone visible, entre le bandeau du haut et le bloc du bas
 function camOffset(){const H=innerHeight,top=walking?$("banner").offsetHeight+20:0,bot=H-$("sheet").offsetHeight;return[0,Math.round(top+(bot-top)*.66-H/2)]}
-function camera(){map.easeTo({center:[pos[1],pos[0]],bearing:hd,pitch:60,zoom:18.3,duration:900,offset:camOffset(),essential:true})}
+// ---------- Caméra de navigation : suit en continu (position et direction), comme Waze ----------
+let follow=true,camP=null,camH=null,camRaf=false,touching=false,holdUntil=0;const FZ=17.8;
+function followPad(){const H=innerHeight,o=camOffset()[1];return{top:Math.max(0,2*o),bottom:0,left:0,right:0}}
+function camLoop(){if(!walking){camRaf=false;return}
+  if(pos){if(!camP)camP=pos.slice();camP[0]+=(pos[0]-camP[0])*.12;camP[1]+=(pos[1]-camP[1])*.12; // glissement doux entre deux positions GPS
+    if(camH==null)camH=hd;const d=((hd-camH+540)%360)-180;camH=(camH+d*.3+360)%360;                 // rotation rapide et fluide
+    me.setLngLat([camP[1],camP[0]]);me.setRotation(hd);
+    if(follow&&!touching&&Date.now()>holdUntil)map.jumpTo({center:[camP[1],camP[0]],bearing:camH,pitch:60,zoom:FZ})}
+  requestAnimationFrame(camLoop)}
+function startCam(){follow=true;camP=null;camH=null;$("rc").style.display="none";map.setPadding(followPad());
+  if(pos)map.easeTo({center:[pos[1],pos[0]],bearing:hd,pitch:60,zoom:FZ,duration:600});holdUntil=Date.now()+650;
+  if(!camRaf){camRaf=true;requestAnimationFrame(camLoop)}}
+function freeCam(){if(!walking||!follow)return;follow=false;$("rc").style.bottom=($("sheet").offsetHeight+14)+"px";$("rc").style.display="block"}
+// dès que tu touches la carte pendant la balade, tu peux la déplacer / dézoomer librement
+const cv=map.getCanvasContainer?map.getCanvasContainer():null;
+if(cv){cv.addEventListener("pointerdown",()=>{if(walking)touching=true});["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,()=>touching=false))}
+["dragstart","zoomstart","rotatestart","pitchstart"].forEach(ev=>map.on(ev,e=>{if(e&&e.originalEvent)freeCam()}));
+function overview(){if(!cur)return;freeCam();map.setPadding({top:0,bottom:0,left:0,right:0});
+  const co=cur.ns.map(i=>[P[i][1],P[i][0]]),b=new maplibregl.LngLatBounds(co[0],co[0]);co.forEach(q=>b.extend(q));if(pos)b.extend([pos[1],pos[0]]);
+  map.fitBounds(b,{padding:{top:$("banner").offsetHeight+30,bottom:$("sheet").offsetHeight+30,left:30,right:30},pitch:0,bearing:0,duration:700})}
 let saveT=0;
 function saveWalk(){if(!walk){LS("derive-walk",null);return}if(Date.now()-saveT<4000)return;saveT=Date.now();
   LS("derive-walk",{ns:cur.ns.map(i=>OID[i]),done:[...walk.done].map(e=>E[e].k),along:walk.along,ri:walk.ri,plan:walk.plan,len:cur.len,nw:cur.nw,pk:cur.pk,t:Date.now()})}
 function setPos(p,h,a){const prev=pos;pos=p;if(a!=null)acc=a;LS("derive-last",p);
   if(Date.now()-compT<2000){} // la boussole a la priorité : la flèche suit le téléphone
   else if(h!=null&&!isNaN(h))hd=h;else if(prev&&dist(prev,p)>4)hd=brg(prev,p);
-  me.setLngLat([p[1],p[0]]);if(!meOn){me.addTo(map);meOn=true}me.setRotation(hd);
+  if(!walking)me.setLngLat([p[1],p[0]]);if(!meOn){me.addTo(map);meOn=true}me.setRotation(hd);
   $("acc").textContent=!manual&&acc>60&&acc<999?"position approximative (±"+Math.round(acc)+" m)":"";
   if(E.length){const i=nearEdge(p,40);$("street").firstChild.textContent=i>=0&&E[i].nm?E[i].nm:"Chemin sans nom"}
-  if(walking&&cur){track(p,acc);if(walking){nav();refreshWalk();saveWalk();camera()}return}
+  if(walking&&cur){track(p,acc);if(walking){nav();refreshWalk();saveWalk()}return}
   if(E.length&&!loading){if(gc&&dist(gc,p)+needR()*.8>gR)ensure().then(r=>{if(r)soon()}).catch(()=>{});else if(!okReady(ready))soon()}}
 function startWalk(){if(!cur)return;manual=false;walking=true;document.body.classList.add("walking");walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos};saveT=0;
-  if(gps)setPos(gps,null,acc);wake(true);$("go").textContent="Abandonner";$("go").className="stop";$("gen").disabled=true;$("banner").style.display="flex";nav();camera()}
-function finish(saved){walking=false;document.body.classList.remove("walking");wake(false);$("go").textContent="Démarrer";$("go").className="";$("gen").disabled=false;$("banner").style.display="none";
+  if(gps)setPos(gps,null,acc);wake(true);$("go").textContent="Abandonner";$("go").className="stop";$("gen").disabled=true;$("banner").style.display="flex";nav();startCam()}
+function finish(saved){walking=false;follow=true;$("rc").style.display="none";map.setPadding({top:0,bottom:0,left:0,right:0});document.body.classList.remove("walking");wake(false);$("go").textContent="Démarrer";$("go").className="";$("gen").disabled=false;$("banner").style.display="none";
   if(saved){let n=0;walk.done.forEach(e=>{if(!seen.has(E[e].k)){seen.add(E[e].k);n+=E[e].len}});saveSeen();sv++;refreshSeen();
     msg("Balade terminée, bravo ! "+(n/1000).toFixed(1)+" km de rues ajoutés à ton historique (en orange).")}
   else msg("Balade abandonnée : les rues de cette balade ne sont pas enregistrées.");
@@ -303,18 +325,16 @@ function onOri(e){let h=null;
   const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
   compass=(h+so+360)%360;compT=Date.now();if(!rafOn){rafOn=true;requestAnimationFrame(compTick)}}
 function compTick(){if(Date.now()-compT>2000){rafOn=false;return}
-  if(shownH==null)shownH=compass;const d=((compass-shownH+540)%360)-180;shownH=(shownH+d*.2+360)%360; // lissage
+  if(shownH==null)shownH=compass;const d=((compass-shownH+540)%360)-180;shownH=(shownH+d*.35+360)%360; // lissage
   hd=shownH;if(meOn)me.setRotation(hd);
-  if(walking&&Date.now()-lastRot>300){const db=((map.getBearing()-hd+540)%360)-180;if(Math.abs(db)>6&&!map.isMoving()){lastRot=Date.now();map.rotateTo(hd,{duration:300})}}
   requestAnimationFrame(compTick)}
 function listenOri(){if(oriOn)return;oriOn=true;
   if("ondeviceorientationabsolute" in window)window.addEventListener("deviceorientationabsolute",onOri);
   else window.addEventListener("deviceorientation",onOri)}
-function askCompass(){const D=window.DeviceOrientationEvent;if(!D||oriOn||oriAsked)return;
-  if(typeof D.requestPermission=="function"){oriAsked=true; // iPhone : autorisation demandée au premier toucher
-    D.requestPermission().then(r=>{if(r=="granted")listenOri()}).catch(()=>{oriAsked=false})}
-  else listenOri()}
-if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission!="function")listenOri();
+// on écoute la boussole dès l'ouverture ; sur iPhone, l'autorisation est demandée au premier toucher de l'écran
+function askCompass(){const D=window.DeviceOrientationEvent;if(!D||oriAsked||Date.now()-compT<3000)return;
+  if(typeof D.requestPermission=="function"){oriAsked=true;D.requestPermission().catch(()=>{oriAsked=false})}}
+listenOri();
 document.addEventListener("click",askCompass);document.addEventListener("touchend",askCompass);
 
 // Localisation en un clic : position rapide (réseau/Wi-Fi) affichée tout de suite, puis précisée par le GPS
@@ -352,6 +372,7 @@ $("gen").onclick=async()=>{if(!pos){msg("Position inconnue : touche la carte.");
 $("dur").onchange=$("pace").onchange=()=>{ready=null;failKey="";if(pos)ensure().then(()=>prepare()).catch(()=>{})};
 $("go").onclick=()=>{if(!walking){startWalk();return}
   if(confirm("Abandonner la balade ? Les rues de cette balade ne seront pas enregistrées dans ton historique."))finish(false)};
+$("ov").onclick=overview;$("rc").onclick=startCam;
 $("reset").onclick=()=>{if(walking||!confirm("Effacer tout l’historique des rues parcourues ?"))return;ready=null;failKey="";seen=new Set();saveSeen();sv++;refreshSeen();show(null);msg("Historique effacé.");soon()};
 // Démarrage : on charge tout de suite les rues autour de la dernière position connue, sans attendre le GPS
 if(last){pos=last;ensure().then(afterLoad).catch(()=>{})}
