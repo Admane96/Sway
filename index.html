@@ -265,7 +265,8 @@ let saveT=0;
 function saveWalk(){if(!walk){LS("derive-walk",null);return}if(Date.now()-saveT<4000)return;saveT=Date.now();
   LS("derive-walk",{ns:cur.ns.map(i=>OID[i]),done:[...walk.done].map(e=>E[e].k),along:walk.along,ri:walk.ri,plan:walk.plan,len:cur.len,nw:cur.nw,pk:cur.pk,t:Date.now()})}
 function setPos(p,h,a){const prev=pos;pos=p;if(a!=null)acc=a;LS("derive-last",p);
-  if(h!=null&&!isNaN(h))hd=h;else if(prev&&dist(prev,p)>4)hd=brg(prev,p);
+  if(Date.now()-compT<2000){} // la boussole a la priorité : la flèche suit le téléphone
+  else if(h!=null&&!isNaN(h))hd=h;else if(prev&&dist(prev,p)>4)hd=brg(prev,p);
   me.setLngLat([p[1],p[0]]);if(!meOn){me.addTo(map);meOn=true}me.setRotation(hd);
   $("acc").textContent=!manual&&acc>60&&acc<999?"position approximative (±"+Math.round(acc)+" m)":"";
   if(E.length){const i=nearEdge(p,40);$("street").firstChild.textContent=i>=0&&E[i].nm?E[i].nm:"Chemin sans nom"}
@@ -286,6 +287,29 @@ function restoreWalk(){const s=LS("derive-walk");if(!s||walking)return false;
   show({es,ns,len:s.len,nw:s.nw,pk:s.pk});startWalk();walk.along=s.along;walk.ri=s.ri;walk.plan=s.plan;
   s.done.forEach(k=>{const i=ki.get(k);if(i!==undefined)walk.done.add(i)});refreshWalk();nav();msg("Balade en cours reprise. "+$("msg").textContent);return true}
 const afterLoad=()=>{if(pos)setPos(pos);if(!restoreWalk())prepare()};
+
+// ---------- Boussole : la flèche bleue tourne en direct avec le téléphone ----------
+let compass=null,compT=0,shownH=null,rafOn=false,oriOn=false,oriAsked=false,lastRot=0;
+function onOri(e){let h=null;
+  if(e.webkitCompassHeading!=null&&!isNaN(e.webkitCompassHeading))h=e.webkitCompassHeading; // iPhone
+  else if(e.absolute&&e.alpha!=null)h=360-e.alpha;                                          // Android
+  if(h==null)return;
+  const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
+  compass=(h+so+360)%360;compT=Date.now();if(!rafOn){rafOn=true;requestAnimationFrame(compTick)}}
+function compTick(){if(Date.now()-compT>2000){rafOn=false;return}
+  if(shownH==null)shownH=compass;const d=((compass-shownH+540)%360)-180;shownH=(shownH+d*.2+360)%360; // lissage
+  hd=shownH;if(meOn)me.setRotation(hd);
+  if(walking&&Date.now()-lastRot>300){const db=((map.getBearing()-hd+540)%360)-180;if(Math.abs(db)>6&&!map.isMoving()){lastRot=Date.now();map.rotateTo(hd,{duration:300})}}
+  requestAnimationFrame(compTick)}
+function listenOri(){if(oriOn)return;oriOn=true;
+  if("ondeviceorientationabsolute" in window)window.addEventListener("deviceorientationabsolute",onOri);
+  else window.addEventListener("deviceorientation",onOri)}
+function askCompass(){const D=window.DeviceOrientationEvent;if(!D||oriOn||oriAsked)return;
+  if(typeof D.requestPermission=="function"){oriAsked=true; // iPhone : autorisation demandée au premier toucher
+    D.requestPermission().then(r=>{if(r=="granted")listenOri()}).catch(()=>{oriAsked=false})}
+  else listenOri()}
+if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission!="function")listenOri();
+document.addEventListener("click",askCompass);document.addEventListener("touchend",askCompass);
 
 // Localisation en un clic : position rapide (réseau/Wi-Fi) affichée tout de suite, puis précisée par le GPS
 let gpsT=0;
