@@ -1,0 +1,56 @@
+name: Publier Sway (prod + test)
+
+on:
+  push:
+    branches: [main, test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - name: Récupérer la prod (branche main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: prod
+
+      - name: Récupérer le test (branche test)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: test
+          path: essai
+
+      - name: Assembler le site (main à la racine, test dans /test/)
+        run: |
+          mkdir -p _site
+          cp -r prod/. _site/
+          rm -rf _site/.git _site/.github
+          if [ -f essai/index.html ]; then
+            mkdir -p _site/test
+            cp -r essai/. _site/test/
+            rm -rf _site/test/.git _site/test/.github
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Mettre en ligne
+        id: deploiement
+        uses: actions/deploy-pages@v4
