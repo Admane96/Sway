@@ -22,13 +22,13 @@ jobs:
       url: ${{ steps.deploiement.outputs.page_url }}
     steps:
       - name: Récupérer la prod (branche main)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: main
           path: prod
 
       - name: Récupérer le test (branche test)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         continue-on-error: true
         with:
           ref: test
@@ -47,10 +47,13 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+          name: github-pages
 
       - name: Mettre en ligne
         id: deploiement
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
