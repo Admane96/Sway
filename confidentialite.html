@@ -12,7 +12,7 @@ h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}
 </head>
 <body>
 <h1>Règles de confidentialité de Sway</h1>
-<p class="date">Dernière mise à jour : 3 décembre 2026 (filtres de balade)</p>
+<p class="date">Dernière mise à jour : 3 décembre 2026 (fin de balade à une station, ambiance, faune et flore)</p>
 
 <p>Sway est une application web gratuite qui propose des balades à pied dans des rues que vous n’avez jamais parcourues. Cette page explique quelles données l’application utilise, où elles sont gardées et comment les supprimer.</p>
 
@@ -23,11 +23,12 @@ h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}
 <p>Sway utilise la position de votre appareil, uniquement avec votre autorisation, pour afficher la carte, proposer une balade autour de vous et vous guider. Votre position n’est ni enregistrée sur un serveur ni transmise à l’éditeur de Sway. La dernière position connue est gardée sur votre appareil pour ouvrir la carte plus vite.</p>
 
 <h2>Votre historique de balades</h2>
-<p>Vos choix de filtres (pauses, type de cuisine, restriction alimentaire, pente) sont gardés uniquement sur votre appareil, pour vous proposer des balades adaptées.</p>
+<p>Vos choix de filtres (fin de balade, pauses, type de cuisine, restriction alimentaire, bruit, ombre, bord de l’eau, pente, faune et flore) sont gardés uniquement sur votre appareil, pour vous proposer des balades adaptées.</p>
+<p>Si vous signalez un animal ou une plante, Sway enregistre ce que vous avez saisi (catégorie, nom, précision), la date et la position de l’observation. Ces observations restent personnelles : elles ne sont partagées avec personne, sauf si vous choisissez vous-même de les publier sur iNaturalist.</p>
 <p>Quand une balade est terminée, Sway enregistre les rues parcourues, la date, la distance et la durée, pour afficher vos statistiques. Si vous ajoutez un lieu à vos favoris ou écrivez un commentaire sur un lieu, Sway enregistre aussi ce lieu et votre commentaire. Ces informations sont gardées dans le stockage de votre navigateur, sur votre appareil.</p>
 
 <h2>Connexion avec Google (facultative)</h2>
-<p>Si vous vous connectez avec votre compte Google, Sway enregistre votre historique de balades, vos lieux favoris et vos commentaires dans un dossier caché de <strong>votre</strong> Google Drive, réservé à l’application (« données d’application »). Cela vous permet de retrouver vos balades sur tous vos appareils.</p>
+<p>Si vous vous connectez avec votre compte Google, Sway enregistre votre historique de balades, vos lieux favoris, vos commentaires et vos observations dans un dossier caché de <strong>votre</strong> Google Drive, réservé à l’application (« données d’application »). Cela vous permet de retrouver vos balades sur tous vos appareils.</p>
 <ul>
 <li>Sway demande seulement deux autorisations : l’accès à ce dossier caché (<code>drive.appdata</code>) et votre adresse e-mail, affichée dans l’application pour indiquer le compte connecté.</li>
 <li>Sway ne peut ni voir, ni lire, ni modifier aucun autre fichier de votre Google Drive.</li>
@@ -39,7 +40,8 @@ h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}
 <p>Pour fonctionner, Sway télécharge des données publiques auprès de services tiers. Comme pour toute page web, ces services reçoivent l’adresse IP de votre appareil et la zone de carte demandée :</p>
 <ul>
 <li><strong>OpenFreeMap</strong> : affichage du fond de carte ;</li>
-<li><strong>Overpass API (OpenStreetMap)</strong> : téléchargement des rues et des lieux autour de vous (lieux culturels, restaurants, toilettes, points d’eau, parcs) ;</li>
+<li><strong>Overpass API (OpenStreetMap)</strong> : téléchargement des rues et des lieux autour de vous (lieux culturels, restaurants, toilettes, points d’eau, parcs, arrêts et lignes de transport, arbres, cours d’eau) ;</li>
+<li><strong>iNaturalist</strong> : observations publiques de faune et de flore autour de vous, seulement si vous activez le filtre « Faune et flore ». Sway envoie alors à iNaturalist la position approximative de la zone recherchée, sans aucune information sur vous ;</li>
 <li><strong>Terrain Tiles (AWS Open Data, données Mapzen)</strong> : altitude des rues, pour afficher le dénivelé et proposer des balades plus plates ;</li>
 <li><strong>jsDelivr</strong> : chargement de la bibliothèque d’affichage de la carte ;</li>
 <li><strong>GitHub Pages</strong> : hébergement de l’application ;</li>
