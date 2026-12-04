@@ -47,6 +47,9 @@ textarea{width:100%;font:inherit;font-size:16px;border:1px solid #cdd5e0;border-
 #flt.on{background:#f5f3ff;border-color:#7c4dff;color:#4b1fb0;font-weight:600}
 .seg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.seg button{flex:1 1 auto;padding:9px 10px;font-size:15px;border-radius:999px}.seg button.on{background:#7c4dff;color:#fff;border-color:#7c4dff;font-weight:600}
 #pBody h3{font-size:15px;color:#4b1fb0;margin:18px 0 8px}
+.lpick{display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:auto;margin:0 0 10px;padding:2px}
+.lrow{display:flex;align-items:center;gap:12px;text-align:left;padding:7px 10px;border-radius:12px;background:#fff;border:1.5px solid #e3e7ef;font-size:15px}.lrow.on{border-color:#7c4dff;background:#f5f3ff;font-weight:600}
+.bdg{display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;padding:0 6px;flex:0 0 auto;box-shadow:inset 0 0 0 1px #0001}.lany{width:30px;text-align:center;font-size:20px;flex:0 0 auto}
 .fsel{display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 10px 4px}.fsel select{flex:1;min-width:140px}
 #pause,#rep{display:none}body.walking #pause,body.walking #rep{display:block;padding:8px}
 .lines{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}.ln{font-size:13px;font-weight:700;padding:3px 8px;border-radius:7px;background:#e8ebf2;color:#14213d}
@@ -541,6 +544,11 @@ function groupStops(L){const other=L.filter(q=>q.c!="stop"),st=L.filter(q=>q.c==
     else out.push({...q,md:[...q.md],ln:[...q.ln]})}
   return other.concat(out)}
 const MODEL={metro:["🚇","Métro"],tram:["🚊","Tramway"],train:["🚆","Train"],bus:["🚌","Bus"]};
+// picto d'une ligne : rond pour le métro, carré arrondi pour le train/RER, rectangle pour tram et bus ; texte blanc ou noir selon la couleur
+function badge(l){const c=/^#?[0-9a-f]{3}([0-9a-f]{3})?$/i.test(l.col||"")?(l.col[0]=="#"?l.col:"#"+l.col):(l.col||"#5d6b80");
+  let lum=.3;try{const h=c.length==4?c.slice(1).split("").map(x=>x+x).join(""):c.slice(1,7),r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);if(!isNaN(r))lum=(.299*r+.587*g+.114*b)/255}catch(e){}
+  const sh=l.m=="metro"?"border-radius:50%;min-width:30px;height:30px":l.m=="train"?"border-radius:8px;min-width:30px;height:30px":"border-radius:6px;min-width:38px;height:26px";
+  return '<span class="bdg" style="'+sh+';background:'+esc(c)+';color:'+(lum>.62?"#14213d":"#fff")+'">'+esc(l.ref.length>4?l.ref.slice(0,4):l.ref)+'</span>'}
 const lineOf=s=>{const[m,ref,col,net,name]=s.split("|");return{m,ref,col,net,name}};
 function linesTxt(q,max){const L=(q.ln||[]).map(lineOf),by={};L.forEach(l=>{(by[l.m]=by[l.m]||new Set()).add(l.ref)});
   return ["metro","train","tram","bus"].filter(m=>by[m]).map(m=>MODEL[m][1]+" "+[...by[m]].sort((a,b)=>a.localeCompare(b,"fr",{numeric:true})).slice(0,max||6).join(", ")).join(" · ")}
@@ -634,7 +642,8 @@ function filterPanel(){const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":
   const lines=FL.end!="loop"&&LT[FL.end]?[...LT[FL.end].lines.values()].sort((a,b)=>a.ref.localeCompare(b.ref,"fr",{numeric:true})):[];
   openPanel("🎛 Filtres de balade",
     '<h3>🏁 Fin de la balade</h3>'+seg("end",[["loop","🔁 Retour au départ"],...modes.map(m=>[m,mlab(m)]),...(FL.end!="loop"&&!modes.includes(FL.end)?[[FL.end,mlab(FL.end)]]:[])])+
-    (FL.end!="loop"?'<div class="fsel"><select id="fLine"><option value="">N’importe quelle ligne de '+MODEL[FL.end][1].toLowerCase()+'</option>'+lines.map(l=>'<option value="'+esc(l.ref)+'"'+(FL.line==l.ref?" selected":"")+'>'+esc(MODEL[l.m][1]+" "+l.ref+(l.name&&l.name!=l.ref?" — "+l.name.replace(/^.*?:\s*/,"").slice(0,60):""))+'</option>').join("")+'</select></div>'
+    (FL.end!="loop"?'<div class="lpick"><button class="lrow'+(FL.line?"":" on")+'" data-l=""><span class="lany">'+MODEL[FL.end][0]+'</span><span>N’importe quelle ligne de '+MODEL[FL.end][1].toLowerCase()+'</span></button>'+
+      lines.map(l=>'<button class="lrow'+(FL.line==l.ref?" on":"")+'" data-l="'+esc(l.ref)+'">'+badge(l)+'<span>'+esc(l.name&&l.name!=l.ref?l.name.replace(/^.*?:\s*/,"").slice(0,70):MODEL[l.m][1]+" "+l.ref)+'</span></button>').join("")+'</div>'
       :'<p class="empty" style="margin:-4px 0 10px">Ou termine ta balade à une station : '+(modes.length?"seuls les transports présents autour de toi sont proposés.":"aucun arrêt de transport trouvé autour de toi pour l’instant.")+'</p>')+
     '<h3>☕ Pauses sur le chemin</h3>'+
     tg("read","📚","Pause lecture","Bibliothèque, médiathèque, boîte à livres ou parc calme")+
@@ -653,7 +662,8 @@ function filterPanel(){const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":
   $("pBody").querySelectorAll(".opt[data-k]").forEach(b=>b.onclick=()=>{FL[b.dataset.k]=!FL[b.dataset.k];saveF();filterPanel()});
   $("pBody").querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{const k=b.dataset.s;FL[k]=k=="calm"?+b.dataset.v:b.dataset.v;if(k=="end")FL.line="";saveF();filterPanel()});
   if($("fCu"))$("fCu").onchange=e=>{FL.cu=e.target.value;saveF()};if($("fDiet"))$("fDiet").onchange=e=>{FL.diet=e.target.value;saveF()};
-  if($("fLine"))$("fLine").onchange=e=>{FL.line=e.target.value;saveF()};
+  $("pBody").querySelectorAll(".lrow").forEach(b=>b.onclick=()=>{FL.line=b.dataset.l;saveF();filterPanel()});
+  const lon=$("pBody").querySelector(".lrow.on");if(lon&&lon.dataset.l){const L=lon.parentNode;L.scrollTop=lon.offsetTop-L.offsetTop-L.clientHeight/2+lon.offsetHeight/2}
   $("fNone").onclick=()=>{if(!fAny())return;FL={...FL0};saveF();filterPanel()};
   $("fGo").onclick=()=>{$("panel").style.display="none";$("gen").click()}}
 function saveF(){LS("sway-filters",FL);ready=null;failKey="";setChips();refreshPois();soon();if(FL.nature)loadNature()}
