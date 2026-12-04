@@ -73,6 +73,23 @@ body.walking #sheet{padding-top:8px}body.walking #street{font-size:15px}body.wal
 #rc{display:none;position:fixed;right:14px;z-index:6;background:#fff;font-weight:600;box-shadow:0 3px 12px #0004;border-color:#fff}
 body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 .stats{display:flex;gap:16px;margin-bottom:8px}.stats b{display:block;font-size:18px}.stats span{font-size:12px;color:#5d6b80}
+/* ✨ Sway+ */
+.lock{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:linear-gradient(90deg,#7c4dff,#e0457b);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle;letter-spacing:.2px}
+.opt.locked{opacity:.55}.seg.locked button:not(.on){opacity:.5}.lockbox{position:relative;cursor:pointer}
+.plus-hero{text-align:center;padding:6px 0 4px}.plus-hero h2{margin:6px 0 4px;font-size:24px}.plus-hero p{margin:0;color:#5d6b80}
+.offers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.offer{border:2px solid #e3e7ef;border-radius:16px;padding:14px 12px;text-align:center;position:relative;background:#fff}
+.offer.best{border-color:#7c4dff;background:#f5f3ff}.offer .tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:#7c4dff;color:#fff;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.offer .ic{font-size:28px}.offer b{display:block;font-size:16px;margin:4px 0 2px}.offer .pr{font-size:26px;font-weight:800;color:#4b1fb0}.offer .pr small{font-size:13px;font-weight:600;color:#5d6b80}
+.offer p{font-size:12.5px;color:#5d6b80;margin:6px 0 10px;min-height:3em}.offer button{width:100%}
+.cmp{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 10px}.cmp th{font-size:12px;color:#5d6b80;font-weight:600;padding:6px 4px;text-align:center}.cmp th:first-child{text-align:left}
+.cmp td{padding:8px 4px;border-top:1px solid #eef1f5;text-align:center}.cmp td:first-child{text-align:left}.cmp td.y{color:#2e7d32;font-weight:700}.cmp td.n{color:#b9c1cf}
+.tease{position:relative;border-radius:14px;overflow:hidden;cursor:pointer;margin:8px 0}.tease .grid{filter:blur(5px);opacity:.6;margin:0}.tease span.cta{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;color:#4b1fb0;text-align:center;padding:10px}
+#mPlus{font-weight:600}#mPlus small{font-weight:400;color:#5d6b80;margin-left:4px}
+#testbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));z-index:4;background:#ffcc00;color:#14213d;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;box-shadow:0 2px 8px #0003;display:none}
+body.walking #testbar{display:none!important}
+.tsim{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 8px}.tsim button{flex:1 1 40%;font-size:13px;padding:7px 6px}.tsim button.on{background:#ffcc00;border-color:#e0b400;font-weight:700}
+.tlab{font-size:12px;font-weight:700;color:#8a6d00;padding:8px 10px 2px;border-top:1px solid #eef1f5;margin-top:4px}
 </style>
 </head>
 <body>
@@ -84,13 +101,16 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 <div id="menu" class="ov">
   <div class="mhead"><img src="logo.svg" alt=""><b>Sway</b><button class="x" id="mClose" aria-label="Fermer">✕</button></div>
   <button id="acct" class="mi">☁ Se connecter avec Google</button>
+  <button id="mPlus" class="mi">✨ Sway+</button>
   <button id="mStats" class="mi">📊 Mes statistiques</button>
   <button id="mFavs" class="mi">★ Mes lieux et observations</button>
   <button id="mRep" class="mi">📍 Signaler un animal ou une plante ici</button>
   <button id="reset" class="mi">🗑 Effacer l’historique des rues</button>
   <a class="mi" href="presentation.html">ℹ️ À propos de Sway</a>
   <a class="mi" href="confidentialite.html">🔒 Confidentialité</a>
+  <div id="tsimBox" style="display:none"><div class="tlab">🧪 ENVIRONNEMENT DE TEST · simuler une offre</div><div class="tsim" id="tsim"></div></div>
 </div>
+<div id="testbar">🧪 TEST</div>
 <div id="panel" class="ov"><div class="mhead"><b id="pTitle"></b><button class="x" id="pClose" aria-label="Fermer">✕</button></div><div id="pBody"></div></div>
 <div id="card" class="ov"></div>
 <div id="toast"></div>
@@ -100,7 +120,7 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
   <p id="msg">Autorise la position, ou touche la carte pour choisir ton départ.</p>
   <div class="stats"><div><b id="sD">–</b><span>distance</span></div><div><b id="sT">–</b><span>durée</span></div><div><b id="sN">–</b><span>rues nouvelles</span></div><div><b id="sV">–</b><span>dénivelé</span></div></div>
   <div class="row" id="opts">
-    <select id="dur"><optgroup label="Par durée"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">1 h 30</option></optgroup><optgroup label="Par distance"><option value="k1">1 km</option><option value="k2">2 km</option><option value="k3">3 km</option><option value="k5">5 km</option><option value="k8">8 km</option><option value="k10">10 km</option></optgroup></select>
+    <select id="dur"><optgroup label="Par durée"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">1 h 30 ✨</option></optgroup><optgroup label="Par distance"><option value="k1">1 km</option><option value="k2">2 km</option><option value="k3">3 km</option><option value="k5">5 km</option><option value="k8">8 km ✨</option><option value="k10">10 km ✨</option></optgroup></select>
     <select id="pace"><option value="4">4 km/h</option><option value="5" selected>5 km/h</option><option value="6">6 km/h</option></select>
     <button id="loc">Ma position</button>
     <button id="flt">🎛 Filtres</button>
@@ -110,7 +130,9 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 const $=i=>document.getElementById(i),msg=t=>$("msg").textContent=t;
-const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+// 🧪 Environnement de test : amineadmane.fr/Sway/test/ (branche « test »). Données séparées de la vraie appli.
+const TEST=/^\/sway\/test\//i.test(location.pathname)||/^(localhost|127\.)/.test(location.hostname),NS=TEST?"test:":"";
+const LS=(k,v)=>{k=NS+k;try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 let pos=null,gps=null,acc=999,manual=false,walking=false,first=true,cur=null,gc=null,gR=0,gv=0,hd=0,meOn=false;
 let P=[],OID=[],E=[],adj=[],comp=null,mainC=0,GRID=new Map(),kx=.66,loading=null,POIS=[],POI_E=[],POI_SET=new Set();
 // Historique : UNIQUEMENT les rues réellement parcourues pendant une balade menée jusqu'à l'arrivée.
@@ -463,6 +485,7 @@ function startWalk(){if(!cur)return;manual=false;walking=true;document.body.clas
 function finish(saved){if(walk&&walk.paused)togglePause();walking=false;follow=true;$("rc").style.display="none";map.setPadding({top:0,bottom:0,left:0,right:0});document.body.classList.remove("walking");wake(false);$("go").textContent="Démarrer";$("go").className="";$("gen").disabled=false;$("banner").style.display="none";
   if(saved){let n=0,km=0;const ks=new Set();walk.done.forEach(e=>{const k=E[e].k;if(ks.has(k))return;ks.add(k);km+=E[e].len;if(!seen.has(k))n+=E[e].len});
     const mins=Math.max(1,Math.round((Date.now()-walk.start-walk.pausedMs)/60000));
+    if(!isPlus()&&store.walks.length%3==2)setTimeout(()=>toast("🎉 Bravo ! Envie d’une pause café, d’ombre ou de finir au métro ? <b>Découvre Sway+</b>",()=>paywall()),2500);
     store.walks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),t:Date.now(),km:+(km/1000).toFixed(2),nkm:+(n/1000).toFixed(2),min:mins,k:[...ks]});
     saveStore(true);recompute();sv++;refreshSeen();setTimeout(sync,500);
     msg("Balade terminée, bravo ! "+(n/1000).toFixed(1)+" km de rues ajoutés à ton historique (en orange)."+(cur&&cur.end?" Tu es à "+kindOf(cur.end.k)[0]+" "+cur.end.n+(linesTxt(cur.end,6)?" — "+linesTxt(cur.end,6):"")+".":""))}
@@ -532,7 +555,7 @@ $("gen").onclick=async()=>{if(!pos){msg("Position inconnue : touche la carte.");
     soon()}
   catch(e){msg("Les serveurs de cartes ne répondent pas pour l’instant. Réessaie dans un instant.")}
   $("gen").disabled=false};
-$("dur").onchange=$("pace").onchange=()=>{ready=null;failKey="";if(pos)ensure().then(()=>prepare()).catch(()=>{})};
+$("dur").onchange=$("pace").onchange=e=>{if(e&&e.target&&e.target.id=="dur"&&LONG.includes($("dur").value)&&!isPlus()){$("dur").value="60";paywall("Une balade longue")}ready=null;failKey="";if(pos)ensure().then(()=>prepare()).catch(()=>{})};
 $("go").onclick=()=>{if(!walking){startWalk();return}
   if(confirm("Abandonner la balade ? Les rues de cette balade ne seront pas enregistrées dans ton historique."))finish(false)};
 $("ov").onclick=overview;$("rep").onclick=reportForm;$("mRep").onclick=reportForm;$("rc").onclick=startCam;
@@ -576,6 +599,36 @@ const shareOf=(es,f)=>{let a=0,t=0;es.forEach(e=>{t+=E[e].len;a+=E[e].len*f(E[e]
 // ---------- Filtres de balade : pauses (lecture, gourmande, toilettes, eau) et pente ----------
 const FL0={read:false,food:false,cu:"",diet:"",wc:false,water:false,flat:false,calm:0,shade:false,wet:false,nature:false,end:"loop",line:""};
 let FL={...FL0,...(LS("sway-filters")||{})};
+// ---------- ✨ Sway+ : offres payantes ----------
+// Gratuit : balades en boucle (jusqu'à 1 h / 5 km), rues jamais parcourues, navigation, historique, compte Google, lieux culturels, faune et flore, favoris.
+// Sway+ (Pass Semaine ou Mensuel) : tous les filtres, balade ouverte vers une station, balades longues, statistiques détaillées.
+const OFFERS={week:{ic:"🧳",n:"Pass Semaine",pr:"2,99 €",per:"7 jours",d:"Idéal en voyage ou en vacances. Sans renouvellement automatique.",days:7},
+  month:{ic:"🗓",n:"Mensuel",pr:"3,99 €",per:"/ mois",d:"Pour marcher toute l’année. Sans engagement, résiliable à tout moment.",days:30,best:1}};
+const PREM=["read","food","cu","diet","wc","water","flat","calm","shade","wet","end","line"],LONG=["90","k8","k10"];
+let PLAN=LS("sway-plan")||{p:"free"};
+const isPlus=()=>PLAN.p!="free"&&PLAN.exp>Date.now();
+const lockT='<span class="lock">✨ Sway+</span>';
+function enforcePlan(){if(isPlus())return false;let ch=false;PREM.forEach(k=>{if(FL[k]!==FL0[k]){FL[k]=FL0[k];ch=true}});return ch}
+enforcePlan();
+function planLabel(){if(!isPlus())return PLAN.p!="free"?"expiré":"Gratuit";return OFFERS[PLAN.p].n+" · jusqu’au "+new Date(PLAN.exp).toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}
+function setPlan(p,exp){PLAN=p=="free"?{p:"free"}:{p,exp:exp||Date.now()+OFFERS[p].days*864e5,t:Date.now()};LS("sway-plan",PLAN);
+  if(enforcePlan())saveF();if(!isPlus()&&LONG.includes($("dur").value)){$("dur").value="30";$("dur").onchange()}setPlusUI()}
+function setPlusUI(){$("mPlus").innerHTML=isPlus()?"✨ Sway+ <small>actif jusqu’au "+new Date(PLAN.exp).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})+"</small>":"✨ Passer à Sway+ <small>dès 2,99 €</small>";
+  if(TEST){$("testbar").style.display="block";$("tsimBox").style.display="block";
+    $("tsim").innerHTML=[["free","Gratuit"],["week","Pass 7 jours"],["month","Mensuel"],["exp","Pass expiré"]].map(([k,l])=>'<button data-p="'+k+'" class="'+((k=="free"&&PLAN.p=="free")||(k=="exp"&&PLAN.p!="free"&&!isPlus())||(k==PLAN.p&&isPlus())?"on":"")+'">'+l+'</button>').join("");
+    $("tsim").querySelectorAll("button").forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.p;if(k=="exp")setPlan("week",Date.now()-1000);else setPlan(k);toast("🧪 Mode test : offre « "+esc(planLabel())+" » simulée")})}}
+function paywall(why){const o=k=>{const x=OFFERS[k];return '<div class="offer'+(x.best?" best":"")+'">'+(x.best?'<span class="tag">Le plus choisi</span>':"")+'<div class="ic">'+x.ic+'</div><b>'+x.n+'</b><div class="pr">'+x.pr+' <small>'+x.per+'</small></div><p>'+x.d+'</p><button class="'+(x.best?"p":"")+'" data-buy="'+k+'">Choisir</button></div>'};
+  const r=(t,f)=>'<tr><td>'+t+'</td><td class="'+(f?"y":"n")+'">'+(f?"✓":"—")+'</td><td class="y">✓</td></tr>';
+  const cur=isPlus()?'<p style="text-align:center;background:#e8f5e9;color:#2e7d32;border-radius:12px;padding:10px;font-weight:600">✓ Sway+ actif : '+esc(planLabel())+'</p>':"";
+  openPanel("✨ Sway+",'<div class="plus-hero"><img src="logo.svg" alt="" style="width:64px;height:64px;border-radius:16px"><h2>Des balades à ta mesure</h2><p>'+(why?esc(why)+" fait partie de Sway+.":"Sway reste gratuit. Sway+ ajoute les options pour des balades sur mesure.")+'</p></div>'+cur+
+    '<div class="offers">'+o("week")+o("month")+'</div>'+
+    '<table class="cmp"><tr><th></th><th>Gratuit</th><th>Sway+</th></tr>'+
+    r("🚶 Balades dans des rues jamais parcourues",1)+r("🧭 Navigation, pause, historique",1)+r("☁ Compte Google et synchronisation",1)+r("🏛 Lieux culturels, favoris, commentaires",1)+r("🦜 Faune et flore, signalements",1)+
+    r("⏱ Balades jusqu’à 1 h / 5 km",1)+r("⏱ Balades longues (1 h 30, 8 km, 10 km)",0)+r("☕ Pauses : lecture, repas (cuisine, halal…), toilettes, eau",0)+r("🌤 Ambiance : calme, ombre, bord de l’eau, plat",0)+r("🏁 Finir à une station (métro, tram, train, bus)",0)+r("📊 Statistiques détaillées",0)+'</table>'+
+    '<p class="empty" style="text-align:center">Paiement sécurisé, sans publicité. Tes rues et tes données restent dans ton Google Drive.'+(TEST?'<br><b style="color:#8a6d00">🧪 Environnement de test : aucun paiement réel, l’offre est simplement simulée.</b>':"")+'</p>');
+  $("pBody").querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{const k=b.dataset.buy;
+    if(TEST){setPlan(k);$("panel").style.display="none";toast("🧪 Paiement simulé : <b>"+OFFERS[k].n+"</b> activé jusqu’au "+new Date(PLAN.exp).toLocaleDateString("fr-FR"))}
+    else toast("Le paiement arrive très bientôt. Merci pour ton intérêt !")})}
 const fAny=()=>Object.keys(FL0).some(k=>FL[k]!==FL0[k]);
 const fKey=()=>JSON.stringify(FL);
 const CUIS={francaise:["🇫🇷 Française",/french|regional|crepe|brasserie|bistro/],italienne:["🍕 Italienne / pizza",/italian|pizza|pasta/],
@@ -637,24 +690,25 @@ function setChips(){const t=[];if(FL.read)t.push("📚 Lecture");if(FL.food)t.pu
   if(FL.end!="loop")t.push("🏁 "+MODEL[FL.end][0]+" "+MODEL[FL.end][1]+(FL.line?" "+FL.line:""));
   $("fchips").textContent=t.length?"Filtres : "+t.join(" · "):"";$("fchips").style.display=t.length?"block":"none";
   $("flt").textContent=t.length?"🎛 Filtres ("+t.length+")":"🎛 Filtres";$("flt").className=t.length?"on":""}
-function filterPanel(){const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":"")+'" data-k="'+k+'"><span style="font-size:24px">'+ic+'</span><span style="flex:1">'+t+'<small>'+sub+'</small></span><span style="font-size:20px">'+(FL[k]?"✅":"⬜")+'</span></button>';
+function filterPanel(){const P=isPlus(),pr=k=>!P&&PREM.includes(k),L=k=>pr(k)?lockT:"";
+  const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":"")+(pr(k)?" locked":"")+'" data-k="'+k+'"><span style="font-size:24px">'+ic+'</span><span style="flex:1">'+t+'<small>'+sub+'</small></span><span style="font-size:20px">'+(pr(k)?"🔒":FL[k]?"✅":"⬜")+'</span></button>';
   const opt=(o,v)=>Object.entries(o).map(([k,l])=>'<option value="'+k+'"'+(v==k?" selected":"")+'>'+(Array.isArray(l)?l[0]:l)+'</option>').join("");
-  const seg=(k,vals)=>'<div class="seg">'+vals.map(([v,l])=>'<button data-s="'+k+'" data-v="'+v+'" class="'+(String(FL[k])==String(v)?"on":"")+'">'+l+'</button>').join("")+'</div>';
+  const seg=(k,vals)=>'<div class="seg'+(pr(k)?" locked":"")+'">'+vals.map(([v,l])=>'<button data-s="'+k+'" data-v="'+v+'" class="'+(String(FL[k])==String(v)?"on":"")+'">'+l+'</button>').join("")+'</div>';
   const LT=localTransit(),modes=["metro","train","tram","bus"].filter(m=>LT[m]);
   if(FL.end!="loop"&&!LT[FL.end]&&POIS.length){} // mode choisi absent ici : on le laisse affiché, la balade signalera l'absence
   const mlab=m=>MODEL[m][0]+" "+MODEL[m][1]+(m=="train"&&LT[m]&&LT[m].nets.size?" ("+[...LT[m].nets].slice(0,3).join(", ")+")":"");
   const lines=FL.end!="loop"&&LT[FL.end]?[...LT[FL.end].lines.values()].sort((a,b)=>a.ref.localeCompare(b.ref,"fr",{numeric:true})):[];
   openPanel("🎛 Filtres de balade",
-    '<h3>🏁 Fin de la balade</h3>'+seg("end",[["loop","🔁 Retour au départ"],...modes.map(m=>[m,mlab(m)]),...(FL.end!="loop"&&!modes.includes(FL.end)?[[FL.end,mlab(FL.end)]]:[])])+
+    '<h3>🏁 Fin de la balade'+L("end")+'</h3>'+seg("end",[["loop","🔁 Retour au départ"],...modes.map(m=>[m,mlab(m)]),...(FL.end!="loop"&&!modes.includes(FL.end)?[[FL.end,mlab(FL.end)]]:[])])+
     (FL.end!="loop"?'<div class="lpick"><button class="lrow'+(FL.line?"":" on")+'" data-l=""><span class="lany">'+MODEL[FL.end][0]+'</span><span>N’importe quelle ligne de '+MODEL[FL.end][1].toLowerCase()+'</span></button>'+
       lines.map(l=>'<button class="lrow'+(FL.line==l.ref?" on":"")+'" data-l="'+esc(l.ref)+'">'+badge(l)+'<span>'+esc(l.name&&l.name!=l.ref?l.name.replace(/^.*?:\s*/,"").slice(0,70):MODEL[l.m][1]+" "+l.ref)+'</span></button>').join("")+'</div>'
       :'<p class="empty" style="margin:-4px 0 10px">Ou termine ta balade à une station : '+(modes.length?"seuls les transports présents autour de toi sont proposés.":"aucun arrêt de transport trouvé autour de toi pour l’instant.")+'</p>')+
-    '<h3>☕ Pauses sur le chemin</h3>'+
+    '<h3>☕ Pauses sur le chemin'+L("read")+'</h3>'+
     tg("read","📚","Pause lecture","Bibliothèque, médiathèque, boîte à livres ou parc calme")+
     tg("food","🍽","Pause gourmande","Restaurant, café, boulangerie…")+
     (FL.food?'<div class="fsel"><select id="fCu"><option value="">Toutes les cuisines</option>'+opt(CUIS,FL.cu)+'</select><select id="fDiet"><option value="">Aucune restriction</option>'+opt(DIETL,FL.diet)+'</select></div>':"")+
     tg("wc","🚻","Toilettes publiques","La balade passe par des toilettes publiques")+tg("water","🚰","Point d’eau","La balade passe par une fontaine d’eau potable")+
-    '<h3>🌤 Ambiance</h3>'+
+    '<h3>🌤 Ambiance'+L("calm")+'</h3>'+
     '<div class="opt'+(FL.calm?" on":"")+'" style="cursor:default"><span style="font-size:24px">🔇</span><span style="flex:1">Niveau de bruit<small>Évite les grands axes et les rues passantes, privilégie rues piétonnes et résidentielles</small></span></div>'+
     seg("calm",[[0,"Peu importe"],[1,"🔉 Calme"],[2,"🔇 Très calme"]])+
     tg("shade","🌳","À l’ombre","Rues bordées d’arbres, parcs, passages couverts — idéal en été")+
@@ -663,8 +717,8 @@ function filterPanel(){const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":
     '<h3>🦜 Nature</h3>'+tg("nature","🦜","Faune et flore observées","Affiche les animaux et plantes observés près de toi (iNaturalist) et ceux croisés sur ton chemin")+
     '<div class="row" style="margin-top:10px"><button class="p" id="fGo">Appliquer et proposer une balade</button><button id="fNone"'+(fAny()?"":" disabled")+' title="'+(fAny()?"":"Aucun filtre actif")+'">Tout désactiver</button></div>'+
     '<p class="empty">Les lieux, arrêts, arbres et cours d’eau viennent d’OpenStreetMap : ce qui n’y est pas renseigné ne peut pas être pris en compte (par exemple un restaurant sans mention « halal »). L’altitude vient des tuiles terrain AWS (précision d’environ 30 m), les observations nature d’iNaturalist.</p>');
-  $("pBody").querySelectorAll(".opt[data-k]").forEach(b=>b.onclick=()=>{FL[b.dataset.k]=!FL[b.dataset.k];saveF();filterPanel()});
-  $("pBody").querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{const k=b.dataset.s;FL[k]=k=="calm"?+b.dataset.v:b.dataset.v;if(k=="end")FL.line="";saveF();filterPanel()});
+  $("pBody").querySelectorAll(".opt[data-k]").forEach(b=>b.onclick=()=>{if(pr(b.dataset.k))return paywall("Ce filtre");FL[b.dataset.k]=!FL[b.dataset.k];saveF();filterPanel()});
+  $("pBody").querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{const k=b.dataset.s;if(pr(k)&&String(FL[k])!=b.dataset.v)return paywall(k=="end"?"Finir la balade à une station":"Le choix de l’ambiance");FL[k]=k=="calm"?+b.dataset.v:b.dataset.v;if(k=="end")FL.line="";saveF();filterPanel()});
   if($("fCu"))$("fCu").onchange=e=>{FL.cu=e.target.value;saveF()};if($("fDiet"))$("fDiet").onchange=e=>{FL.diet=e.target.value;saveF()};
   $("pBody").querySelectorAll(".lrow").forEach(b=>b.onclick=()=>{FL.line=b.dataset.l;saveF();filterPanel()});
   const lon=$("pBody").querySelector(".lrow.on");if(lon&&lon.dataset.l){const L=lon.parentNode;L.scrollTop=lon.offsetTop-L.offsetTop-L.clientHeight/2+lon.offsetHeight/2}
@@ -754,7 +808,7 @@ $("pause").onclick=togglePause;
 // ---------- Menu ----------
 function closeMenu(){$("menu").style.display="none"}
 $("menuBtn").onclick=e=>{e.stopPropagation();const m=$("menu");m.style.display=m.style.display=="block"?"none":"block";setAcct()};
-$("mClose").onclick=closeMenu;
+$("mClose").onclick=closeMenu;$("mPlus").onclick=()=>paywall();setPlusUI();
 document.addEventListener("click",e=>{const m=$("menu");if(m.style.display=="block"&&!m.contains(e.target)&&e.target!=$("menuBtn"))closeMenu()});
 function openPanel(title,html){closeMenu();closeCard();$("pTitle").textContent=title;$("pBody").innerHTML=html;$("panel").style.display="block";$("panel").scrollTop=0}
 $("pClose").onclick=()=>$("panel").style.display="none";
@@ -765,12 +819,13 @@ $("mStats").onclick=()=>{const W=store.walks.filter(w=>w.km>0),now=new Date(),wk
   const best=W.reduce((b,w)=>!b||w.km>b.km?w:b,null),favN=Object.keys(store.favs).filter(isFav).length,noteN=Object.keys(store.notes).filter(k=>noteOf(k)).length;
   const tile=(v,l)=>'<div class="tile"><b>'+v+'</b><span>'+l+'</span></div>';
   let h='<div class="grid">'+tile(W.length,"balade"+(W.length>1?"s":"")+" terminée"+(W.length>1?"s":""))+tile(fmtKm(sum(W,"km")),"parcourus à pied")+tile(fmtKm(sum(W,"nkm")),"de rues découvertes")+tile(fmtMin(sum(W,"min")),"de marche")+'</div>';
-  h+='<h3>Cette semaine</h3><div class="grid">'+tile(inW.length,"balade"+(inW.length>1?"s":""))+tile(fmtKm(sum(inW,"km")),"parcourus")+'</div>';
+  const h0=h;h+='<h3>Cette semaine</h3><div class="grid">'+tile(inW.length,"balade"+(inW.length>1?"s":""))+tile(fmtKm(sum(inW,"km")),"parcourus")+'</div>';
   h+='<h3>Ce mois-ci</h3><div class="grid">'+tile(inM.length,"balade"+(inM.length>1?"s":""))+tile(fmtKm(sum(inM,"km")),"parcourus")+'</div>';
   h+='<div class="grid">'+tile(best?fmtKm(best.km):"–","plus longue balade")+tile(favN+" · "+noteN,"favoris · commentaires")+'</div>';
+  if(!isPlus())h=h0+'<h3>Cette semaine, ce mois-ci, records'+lockT+'</h3><div class="tease" id="tease"><div class="grid">'+tile("3","balades")+tile("12,4 km","parcourus")+tile("4,1 km","plus longue balade")+tile("5 · 2","favoris · commentaires")+'</div><span class="cta">✨ Statistiques détaillées avec Sway+</span></div>';
   h+='<h3>Dernières balades</h3>'+(W.length?W.slice(-15).reverse().map(w=>'<div class="li"><span class="e">🚶</span><div><b>'+new Date(w.t).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})+'</b><small>'+fmtKm(w.km)+(w.min?" · "+fmtMin(w.min):"")+(w.nkm?" · "+fmtKm(w.nkm)+" de nouvelles rues":"")+'</small></div></div>').join(""):'<p class="empty">Termine ta première balade pour voir tes statistiques ici.</p>');
   if(!signed())h+='<p class="empty" style="margin-top:18px">Connecte-toi avec Google (menu ☰) pour retrouver ces statistiques sur tous tes appareils.</p>';
-  openPanel("📊 Mes statistiques",h)};
+  openPanel("📊 Mes statistiques",h);if($("tease"))$("tease").onclick=()=>paywall("Les statistiques détaillées")};
 $("mFavs").onclick=()=>{const ids=new Set([...Object.keys(store.favs).filter(isFav),...Object.keys(store.notes).filter(k=>noteOf(k))]);
   const L=[...ids].map(id=>{const f=isFav(id)?store.favs[id]:null,n=store.notes[id];const q={id,...(n&&!n.del?n:{}),...(f||{})};q.tt=Math.max(f?f.t:0,n&&!n.del?n.t:0);return q}).sort((a,b)=>b.tt-a.tt);
   window._favL=L;
@@ -786,7 +841,8 @@ $("mFavs").onclick=()=>{const ids=new Set([...Object.keys(store.favs).filter(isF
 // ---------- Compte Google + synchronisation dans le Google Drive de chaque utilisateur ----------
 // Connexion par redirection (fiable sur téléphone, même depuis l'icône de l'écran d'accueil sur Android).
 // Permission demandée : drive.appdata = uniquement un dossier caché réservé à l'appli, rien d'autre du Drive.
-const SCOPE="https://www.googleapis.com/auth/drive.appdata email",REDIR=location.origin+(/^\/sway\//i.test(location.pathname)?"/Sway/":location.pathname.replace(/index\.html$/,"")); // adresse réelle du site (amineadmane.fr/Sway/), toujours écrite avec le S majuscule déclaré chez Google
+const DFILE=TEST?"sway-data-test.json":"sway-data.json";
+const SCOPE="https://www.googleapis.com/auth/drive.appdata email",REDIR=location.origin+(/^\/sway\//i.test(location.pathname)?(TEST?"/Sway/test/":"/Sway/"):location.pathname.replace(/index\.html$/,"")); // adresse réelle du site (amineadmane.fr/Sway/), toujours écrite avec le S majuscule déclaré chez Google
 let tok=LS("sway-tok"),syncing=false,syncErr=false;
 const tokOK=()=>tok&&tok.exp>Date.now();
 const signed=()=>!!LS("sway-signed");
@@ -817,7 +873,7 @@ let syncAgain=false;
 async function sync(){if(syncing){syncAgain=true;return}if(!signed()||!tokOK()){setAcct();return}
   syncing=true;syncErr=false;setAcct();const H={Authorization:"Bearer "+tok.t};
   try{if(!LS("sway-email")){try{const u=await (await gf("https://www.googleapis.com/oauth2/v3/userinfo",{headers:H})).json();if(u.email)LS("sway-email",u.email)}catch(e){}}
-    const l=await (await gf("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='sway-data.json'"),{headers:H})).json();
+    const l=await (await gf("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q="+encodeURIComponent("name='"+DFILE+"'"),{headers:H})).json();
     const id=l.files&&l.files[0]&&l.files[0].id;let remote={resetAt:0,walks:[]};
     if(id)remote=await (await gf("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media",{headers:H})).json();
     const before=seen.size;store=mergeData(store,remote);saveStore(false);recompute();
@@ -825,7 +881,7 @@ async function sync(){if(syncing){syncAgain=true;return}if(!signed()||!tokOK()){
     refreshPois();
     const body=JSON.stringify({v:1,...store});
     if(id)await gf("https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media",{method:"PATCH",headers:{...H,"Content-Type":"application/json"},body});
-    else{const fd=new FormData();fd.append("metadata",new Blob([JSON.stringify({name:"sway-data.json",parents:["appDataFolder"]})],{type:"application/json"}));
+    else{const fd=new FormData();fd.append("metadata",new Blob([JSON.stringify({name:DFILE,parents:["appDataFolder"]})],{type:"application/json"}));
       fd.append("file",new Blob([body],{type:"application/json"}));await gf("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",{method:"POST",headers:H,body:fd})}
     LS("sway-dirty",null)}
   catch(e){if(e==401||e==403){tok=null;LS("sway-tok",null)}else syncErr=true}
