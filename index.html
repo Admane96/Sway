@@ -39,7 +39,11 @@ body.walking #brand,body.walking #menuBtn{display:none}
 .li{border-bottom:1px solid #eef1f5;padding:10px 2px;display:flex;gap:10px;align-items:flex-start}.li .e{font-size:22px;width:28px;text-align:center}.li small{color:#5d6b80;display:block}.li q{display:block;font-size:14px;color:#3b4660;font-style:italic;margin-top:2px}
 #pBody h3{font-size:16px;margin:16px 0 4px}.empty{color:#5d6b80;font-size:14px}
 /* Fiche d'un lieu */
-#card{left:10px;right:10px;max-width:540px;margin:auto;background:#fff;border-radius:16px;box-shadow:0 8px 30px #0004;padding:14px 16px;z-index:8}
+#card{left:10px;right:10px;max-width:540px;margin:auto;background:#fff;border-radius:16px;box-shadow:0 8px 30px #0004;padding:14px 16px;z-index:8;overflow-y:auto;overscroll-behavior:contain}
+body.cardopen #sheet,body.cardopen #rc{display:none!important}
+#card .chead{display:flex;gap:10px;align-items:flex-start}#card .chead h2{margin:2px 0 4px}
+#card .ph{display:block;width:100%;height:auto;max-height:min(38vh,280px);object-fit:contain;background:#f1f3f7;border-radius:12px;margin:6px 0}
+#card .acts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}#card .acts button{padding:7px 12px;font-size:15px}
 #card .k{font-size:13px;color:#5d6b80}#card h2{font-size:19px;margin:2px 0 8px}
 textarea{width:100%;font:inherit;font-size:16px;border:1px solid #cdd5e0;border-radius:10px;padding:8px;min-height:64px;resize:vertical}
 #toast{position:fixed;left:12px;right:12px;max-width:520px;margin:auto;top:calc(96px + env(safe-area-inset-top,0px));z-index:9;background:#14213d;color:#fff;border-radius:12px;padding:12px 14px;display:none;box-shadow:0 6px 20px #0005;font-size:15px}
@@ -691,20 +695,20 @@ function openCard(q){cardP=q;const[e,l]=kindOf(q.k),d=pos?dist(pos,[q.la,q.lo]):
   if(q.c=="stop"){const L=(q.ln||[]).map(lineOf).filter(x=>x.ref),seenL=new Set();
     extra='<div class="lines">'+(L.length?L.filter(x=>{const k=x.m+x.ref;if(seenL.has(k))return false;seenL.add(k);return true}).sort((a,b)=>["metro","train","tram","bus"].indexOf(a.m)-["metro","train","tram","bus"].indexOf(b.m)||a.ref.localeCompare(b.ref,"fr",{numeric:true})).slice(0,24)
       .map(x=>'<span class="ln" style="'+(x.col?"background:"+esc(x.col)+";color:#fff":"")+'">'+MODEL[x.m][0]+" "+esc(x.ref)+'</span>').join(""):'<span class="k">Lignes non renseignées dans OpenStreetMap</span>')+'</div>'}
-  if(q.c=="nat")extra=(q.ph?'<img src="'+esc(q.ph)+'" alt="" style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin:2px 0 6px">':"")+
+  if(q.c=="nat")extra=(q.ph?'<a href="'+esc(q.ph.replace("/small.","/large."))+'" target="_blank" rel="noopener"><img class="ph" src="'+esc(q.ph.replace("/small.","/medium."))+'" alt="Photo : '+esc(q.n)+'"></a>':"")+
     '<div class="k">'+(q.lt&&q.lt!=q.n?"<i>"+esc(q.lt)+"</i> · ":"")+"observé le "+esc(new Date(q.d).toLocaleDateString("fr-FR"))+(q.u?" par "+esc(q.u):"")+(q.lic?" · photo "+esc(q.lic.toUpperCase()):"")+'</div>'+
     '<div class="k" style="margin:4px 0 8px"><a href="'+esc(q.url)+'" target="_blank" rel="noopener">Voir sur iNaturalist ↗</a></div>';
   if(q.c=="obs"){c.innerHTML='<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><div class="k">'+e+' Ton observation · '+esc(new Date(q.t).toLocaleDateString("fr-FR"))+dTxt+'</div><h2>'+esc(q.name||l)+'</h2>'+
       (q.note?'<p style="margin:0 0 8px">'+esc(q.note)+'</p>':"")+'</div><button class="x" id="cClose" aria-label="Fermer">✕</button></div>'+
       '<div class="row" style="margin:0"><button id="oDel">🗑 Supprimer</button><a href="https://www.inaturalist.org/observations/upload" target="_blank" rel="noopener" style="align-self:center;font-size:14px">Partager sur iNaturalist ↗</a></div>';
-    c.style.bottom=($("sheet").offsetHeight+10)+"px";c.style.display="block";$("cClose").onclick=closeCard;
+    placeCard(c);$("cClose").onclick=closeCard;
     $("oDel").onclick=()=>{if(!confirm("Supprimer cette observation ?"))return;store.obs[q.id]={t:Date.now(),del:true};saveStore(true);sync();refreshPois();closeCard()};return}
   c.innerHTML='<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><div class="k">'+e+" "+l+dTxt+'</div><h2>'+esc(q.n)+'</h2>'+extra+'</div><button class="x" id="cClose" aria-label="Fermer">✕</button></div>'+
-    '<div class="row"><button id="cFav" class="'+(isFav(q.id)?"p":"")+'">'+(isFav(q.id)?"★ Dans mes favoris":"☆ Ajouter aux favoris")+'</button></div>'+
-    '<textarea id="cNote" placeholder="Ton commentaire sur ce lieu (visite, impressions…)">'+esc(noteOf(q.id))+'</textarea>'+
-    '<div class="row" style="margin:8px 0 0"><button id="cSave">Enregistrer le commentaire</button></div>';
-  c.style.bottom=($("sheet").offsetHeight+10)+"px";c.style.display="block";
-  $("cClose").onclick=closeCard;
+    '<div class="acts"><button id="cFav" class="'+(isFav(q.id)?"p":"")+'">'+(isFav(q.id)?"★ Favori":"☆ Favori")+'</button>'+(noteOf(q.id)?"":'<button id="cCom">💬 Commenter</button>')+'</div>'+
+    '<div id="cBox" style="display:'+(noteOf(q.id)?"block":"none")+';margin-top:8px"><textarea id="cNote" placeholder="Ton commentaire (visite, impressions…)">'+esc(noteOf(q.id))+'</textarea>'+
+    '<div class="row" style="margin:8px 0 0"><button id="cSave">Enregistrer le commentaire</button></div></div>';
+  placeCard(c);
+  $("cClose").onclick=closeCard;if($("cCom"))$("cCom").onclick=()=>{$("cBox").style.display="block";$("cCom").remove();$("cNote").focus();c.scrollTop=c.scrollHeight};
   $("cFav").onclick=()=>{store.favs[q.id]=isFav(q.id)?{t:Date.now(),del:true}:{t:Date.now(),n:q.n,k:q.k,la:q.la,lo:q.lo};saveStore(true);refreshPois();sync();openCard(q)};
   $("cSave").onclick=()=>{const x=$("cNote").value.trim();store.notes[q.id]=x?{t:Date.now(),x,n:q.n,k:q.k,la:q.la,lo:q.lo}:{t:Date.now(),del:true};saveStore(true);sync();
     $("cSave").textContent="✓ Enregistré";setTimeout(()=>{if($("cSave"))$("cSave").textContent="Enregistrer le commentaire"},1500)}}
@@ -715,7 +719,7 @@ function reportForm(){if(!pos){msg("Position inconnue : impossible de placer l�
     '<div class="seg" id="oCat">'+OBSC.map(([v,t])=>'<button data-v="'+v+'" class="'+(v==cat?"on":"")+'">'+t+'</button>').join("")+'</div>'+
     '<input id="oName" placeholder="Quoi ? (ex. cheval, perroquet, chèvrefeuille…)" style="width:100%;font-size:16px;padding:9px;border:1px solid #cdd5e0;border-radius:10px;margin-bottom:8px">'+
     '<textarea id="oNote" placeholder="Une précision ? (nombre, comportement, couleur…)"></textarea><div class="row" style="margin:8px 0 0"><button class="p" id="oSave">Enregistrer</button></div>';
-  c.style.bottom=($("sheet").offsetHeight+10)+"px";c.style.display="block";$("cClose").onclick=closeCard;
+  placeCard(c);$("cClose").onclick=closeCard;
   c.querySelectorAll("#oCat button").forEach(b=>b.onclick=()=>{cat=b.dataset.v;c.querySelectorAll("#oCat button").forEach(x=>x.className=x==b?"on":"")});
   $("oSave").onclick=()=>{const id="o"+Date.now().toString(36);store.obs[id]={t:Date.now(),la:pos[0],lo:pos[1],cat,name:$("oName").value.trim()||kindOf("obs:"+cat)[1],note:$("oNote").value.trim()};
     saveStore(true);sync();refreshPois();closeCard();toast("✓ Observation enregistrée : <b>"+esc(store.obs[id].name)+"</b>",()=>openCard({id,...store.obs[id],c:"obs",k:"obs:"+cat}))}}
@@ -731,7 +735,11 @@ async function loadNature(){if(!FL.nature||!pos||natBusy)return;const c=pos,key=
       d:o.observed_on||o.time_observed_at||"",u:o.user&&o.user.login,ph:ph&&ph.url?ph.url.replace("/square.","/small."):"",lic:ph&&ph.license_code||"",url:"https://www.inaturalist.org/observations/"+o.id}});
     natKey=key;LS("sway-nat",{key,t:Date.now(),list:NAT});refreshPois();if(cur&&!walking)show(cur)}catch(e){}finally{natBusy=false}}
 
-function closeCard(){$("card").style.display="none";cardP=null}
+// place la fiche au-dessus du bloc du bas, sans jamais dépasser le haut de l'écran
+// la fiche prend la place du bloc du bas (qui revient à la fermeture) : toute la hauteur de l'écran est disponible
+function placeCard(c){document.body.classList.add("cardopen");const top=walking?$("banner").offsetHeight+20:70;
+  c.style.bottom="calc(10px + env(safe-area-inset-bottom,0px))";c.style.maxHeight=Math.max(200,innerHeight-top-20)+"px";c.style.display="block";c.scrollTop=0}
+function closeCard(){$("card").style.display="none";cardP=null;document.body.classList.remove("cardopen")}
 let toastT=0;
 function toast(html,onTap){const t=$("toast");t.innerHTML=html;t.style.display="block";t.onclick=()=>{t.style.display="none";if(onTap)onTap()};clearTimeout(toastT);toastT=setTimeout(()=>t.style.display="none",9000)}
 function nearPoi(p){if(!cur||!cur.pois)return;for(const q of cur.pois){if(cur.seenP.has(q.id))continue;if(dist(p,[q.la,q.lo])<45){cur.seenP.add(q.id);const[e,l]=kindOf(q.k);
