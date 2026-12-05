@@ -73,6 +73,14 @@ body.walking #sheet{padding-top:8px}body.walking #street{font-size:15px}body.wal
 #rc{display:none;position:fixed;right:14px;z-index:6;background:#fff;font-weight:600;box-shadow:0 3px 12px #0004;border-color:#fff}
 body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 .stats{display:flex;gap:16px;margin-bottom:8px}.stats b{display:block;font-size:18px}.stats span{font-size:12px;color:#5d6b80}
+/* Départ de la balade */
+.stmk{width:34px;height:34px;border-radius:50%;background:#2e7d32;border:3px solid #fff;box-shadow:0 2px 8px #0006;display:flex;align-items:center;justify-content:center;font-size:17px}
+.sbox{display:flex;gap:8px;margin:0 0 8px}.sbox input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 12px;border:1px solid #cdd5e0;border-radius:10px}
+.sres{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}.sres button{text-align:left;padding:9px 12px;border-radius:10px;background:#fff;border:1.5px solid #e3e7ef;font-size:15px}.sres small{display:block;color:#5d6b80;font-size:12.5px}
+.scur{background:#e8f5e9;color:#2e7d32;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600;margin:0 0 10px}
+#pickbar{position:fixed;left:12px;right:12px;max-width:520px;margin:auto;top:calc(66px + env(safe-area-inset-top,0px));z-index:9;background:#2e7d32;color:#fff;border-radius:12px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 6px 20px #0005;font-size:15px;font-weight:600}
+#pickbar button{margin-left:auto;background:#fff;color:#2e7d32;border:none;font-weight:700;padding:7px 12px}
+body.picking #sheet{opacity:.35;pointer-events:none}
 </style>
 </head>
 <body>
@@ -94,6 +102,7 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 <div id="panel" class="ov"><div class="mhead"><b id="pTitle"></b><button class="x" id="pClose" aria-label="Fermer">✕</button></div><div id="pBody"></div></div>
 <div id="card" class="ov"></div>
 <div id="toast"></div>
+<div id="pickbar">👆 Touche la carte à l’endroit du départ<button id="pickNo">Annuler</button></div>
 <div id="sheet">
   <p id="street">Localisation en cours…<span id="acc"></span></p>
   <p id="fchips"></p>
@@ -158,6 +167,9 @@ const map=new maplibregl.Map({container:"map",style:mapStyle(false),center:last?
 map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:"© OpenStreetMap · OpenFreeMap · Altitude : Terrain Tiles (Mapzen, AWS)"}));
 const el=document.createElement("div");el.innerHTML='<svg width="46" height="46" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#33ccff" opacity=".25"/><path d="M22 6 L33 34 L22 28 L11 34 Z" fill="#33ccff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>';
 const me=new maplibregl.Marker({element:el,rotationAlignment:"map",pitchAlignment:"map"});
+// Départ choisi (adresse ou point sur la carte) : drapeau vert ; la flèche bleue reste sur ta vraie position.
+let startPt=null,picking=false,waitStart=false;const stEl=document.createElement("div");stEl.className="stmk";stEl.textContent="🚩";
+const stMk=new maplibregl.Marker({element:stEl,anchor:"center"});
 function setSrc(n,d){try{map.getSource(n).setData(d)}catch(e){map.once("load",()=>map.getSource(n).setData(d))}}
 function lines(list){const co=[];list.forEach(i=>{const x=E[i];co.push([[P[x.a][1],P[x.a][0]],[P[x.b][1],P[x.b][0]]])});return{type:"Feature",geometry:{type:"MultiLineString",coordinates:co}}}
 function refreshSeen(){const s=[];E.forEach((e,i)=>{if(seen.has(e.k))s.push(i)});setSrc("seen",lines(s))}
@@ -452,13 +464,13 @@ function saveWalk(){if(!walk){LS("derive-walk",null);return}if(Date.now()-saveT<
 function setPos(p,h,a){const prev=pos;pos=p;if(a!=null)acc=a;LS("derive-last",p);
   if(Date.now()-compT<2000){} // la boussole a la priorité : la flèche suit le téléphone
   else if(h!=null&&!isNaN(h))hd=h;else if(prev&&dist(prev,p)>4)hd=brg(prev,p);
-  if(!walking)me.setLngLat([p[1],p[0]]);if(!meOn){me.addTo(map);meOn=true}me.setRotation(hd);
+  if(!walking){const mp=manual&&gps?gps:p;me.setLngLat([mp[1],mp[0]])}if(!meOn){me.addTo(map);meOn=true}me.setRotation(hd);
   $("acc").textContent=!manual&&acc>60&&acc<999?"position approximative (±"+Math.round(acc)+" m)":"";
   if(E.length){const i=nearEdge(p,40);$("street").firstChild.textContent=i>=0&&E[i].nm?E[i].nm:"Chemin sans nom"}
   if(walking&&cur){if(walk.paused)return; // en pause : rien n'est compté
     track(p,acc);if(walking){nav();refreshWalk();saveWalk();nearPoi(p)}return}
   if(E.length&&!loading){if(gc&&dist(gc,p)+needR()*.8>gR)ensure().then(r=>{if(r)soon()}).catch(()=>{});else if(!okReady(ready))soon()}}
-function startWalk(){if(!cur)return;manual=false;walking=true;document.body.classList.add("walking");walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos,start:Date.now(),pausedMs:0,paused:false};saveT=0;$("pause").textContent="⏸ Pause";
+function startWalk(){if(!cur)return;manual=false;startPt=null;waitStart=false;stMk.remove();setChips();walking=true;document.body.classList.add("walking");walk={ri:0,along:0,plan:cur.total,done:new Set(),cov:new Map(),off:0,lastP:pos,start:Date.now(),pausedMs:0,paused:false};saveT=0;$("pause").textContent="⏸ Pause";
   if(gps)setPos(gps,null,acc);wake(true);$("go").textContent="Abandonner";$("go").className="stop";$("gen").disabled=true;$("banner").style.display="flex";nav();startCam()}
 function finish(saved){if(walk&&walk.paused)togglePause();walking=false;follow=true;$("rc").style.display="none";map.setPadding({top:0,bottom:0,left:0,right:0});document.body.classList.remove("walking");wake(false);$("go").textContent="Démarrer";$("go").className="";$("gen").disabled=false;$("banner").style.display="none";
   if(saved){let n=0,km=0;const ks=new Set();walk.done.forEach(e=>{const k=E[e].k;if(ks.has(k))return;ks.add(k);km+=E[e].len;if(!seen.has(k))n+=E[e].len});
@@ -502,13 +514,13 @@ document.addEventListener("click",askCompass);document.addEventListener("touchen
 let gpsT=0;
 function gotFix(p,center){const c=p.coords;
   if(gps&&Date.now()-gpsT<15000&&c.accuracy>acc*1.5)return; // on ne remplace pas une position précise récente par une moins bonne
-  gps=[c.latitude,c.longitude];gpsT=Date.now();acc=c.accuracy||acc;if(manual&&!walking)return;
+  gps=[c.latitude,c.longitude];gpsT=Date.now();acc=c.accuracy||acc;if(manual&&!walking){me.setLngLat([gps[1],gps[0]]);if(!meOn){me.addTo(map);meOn=true}checkWait();return}
   setPos(gps,c.heading,c.accuracy);if(center&&!walking)map.jumpTo({center:[gps[1],gps[0]],zoom:16,pitch:45,bearing:0});
   if(first){first=false;ensure().then(afterLoad).catch(()=>msg("Les serveurs de cartes ne répondent pas pour l’instant. Réessaie dans un instant."))}}
 function geoErr(e){if(gps)return;$("street").firstChild.textContent="Position indisponible";
   msg(e&&e.code==1?"Localisation refusée : autorise-la pour ce site dans les réglages du navigateur, ou touche la carte pour choisir ton départ.":"Position introuvable : vérifie que la localisation du téléphone est activée, ou touche la carte pour choisir ton départ.")}
 function locate(){if(!navigator.geolocation){msg("Ce navigateur ne donne pas la position. Touche la carte pour choisir ton départ.");return}
-  const wasManual=manual;manual=false;first=true;
+  const wasManual=manual;clearStart();manual=false;first=true;
   // retour immédiat sur la flèche bleue (ta vraie position), puis mise à jour si elle date un peu
   if(gps){setPos(gps,null,acc);if(wasManual)show(null);map.easeTo({center:[gps[1],gps[0]],zoom:16,pitch:45,bearing:0,duration:500});
     first=false;ensure().then(afterLoad).catch(()=>{});if(Date.now()-gpsT<60000)return}
@@ -516,11 +528,22 @@ function locate(){if(!navigator.geolocation){msg("Ce navigateur ne donne pas la 
   navigator.geolocation.getCurrentPosition(p=>gotFix(p,!gps),geoErr,{enableHighAccuracy:true,maximumAge:1e4,timeout:12000})}
 locate();
 if(navigator.geolocation)navigator.geolocation.watchPosition(p=>gotFix(p,false),geoErr,{enableHighAccuracy:true,maximumAge:2000});
-map.on("click",e=>{const pt=e.point,hit=map.getLayer&&map.getLayer("poi-c")?map.queryRenderedFeatures([[pt.x-14,pt.y-14],[pt.x+14,pt.y+14]],{layers:["poi-c"]}):[];
+map.on("click",e=>{if(picking)return;const pt=e.point,hit=map.getLayer&&map.getLayer("poi-c")?map.queryRenderedFeatures([[pt.x-14,pt.y-14],[pt.x+14,pt.y+14]],{layers:["poi-c"]}):[];
   if(hit.length){const id=hit[0].properties.id,q=POIS.find(x=>x.id==id)||NAT.find(x=>x.id==id)||(store.obs[id]&&{id,...store.obs[id],c:"obs",k:"obs:"+store.obs[id].cat})||(cur&&cur.end&&cur.end.id==id&&cur.end);if(q)openCard(q);return}
-  if(walking||gps)return; // position réelle connue : toucher la carte sert seulement à l’explorer
-  manual=true;setPos([e.lngLat.lat,e.lngLat.lng]);show(null);msg("Départ choisi. Propose une balade.");
-  ensure().then(afterLoad).catch(()=>msg("Impossible de charger les rues."))});
+  if(walking||gps)return; // position réelle connue : toucher la carte sert seulement à l’explorer (le départ se choisit dans Filtres)
+  setStart(e.lngLat.lat,e.lngLat.lng,"Point choisi sur la carte",false)});
+function setStart(la,lo,label,fly){if(walking)return;manual=true;waitStart=false;startPt={la,lo,label};stMk.setLngLat([lo,la]).addTo(map);
+  ready=null;failKey="";setPos([la,lo]);show(null);setChips();msg("Départ : "+label+". Propose une balade.");$("go").textContent="Démarrer";
+  if(fly)map.flyTo({center:[lo,la],zoom:16,pitch:45,bearing:0,duration:900});
+  ensure().then(afterLoad).catch(()=>msg("Impossible de charger les rues autour de ce départ."))}
+function clearStart(){const had=startPt||waitStart;startPt=null;waitStart=false;stMk.remove();if(had){if(!walking)$("go").textContent="Démarrer";setChips()}}
+function startPick(){$("panel").style.display="none";picking=true;document.body.classList.add("picking");$("pickbar").style.display="flex";map.easeTo({pitch:0,duration:500})}
+function endPick(){picking=false;document.body.classList.remove("picking");$("pickbar").style.display="none"}
+$("pickNo").onclick=e=>{e.stopPropagation();endPick()};
+map.on("click",e=>{if(!picking)return;endPick();setStart(e.lngLat.lat,e.lngLat.lng,"Point choisi sur la carte",false)});
+// Départ loin de toi : la balade démarre toute seule quand tu arrives au drapeau
+function checkWait(){if(!waitStart||!startPt||!gps)return;const d=dist(gps,[startPt.la,startPt.lo]);
+  if(d<=45){waitStart=false;startWalk();toast("🚩 Tu es au départ : c’est parti !")}else msg("Rejoins le départ 🚩 : encore "+(d<1000?Math.round(d/10)*10+" m":fmtKm(d/1000))+". La balade démarrera toute seule à ton arrivée.")}
 $("loc").onclick=locate;
 $("gen").onclick=async()=>{if(!pos){msg("Position inconnue : touche la carte.");return}
   if(okReady(ready)){const c=ready.c;ready=null;show(c);soon();return}
@@ -533,7 +556,9 @@ $("gen").onclick=async()=>{if(!pos){msg("Position inconnue : touche la carte.");
   catch(e){msg("Les serveurs de cartes ne répondent pas pour l’instant. Réessaie dans un instant.")}
   $("gen").disabled=false};
 $("dur").onchange=$("pace").onchange=()=>{ready=null;failKey="";if(pos)ensure().then(()=>prepare()).catch(()=>{})};
-$("go").onclick=()=>{if(!walking){startWalk();return}
+$("go").onclick=()=>{if(!walking){if(waitStart){waitStart=false;$("go").textContent="Démarrer";msg("Attente annulée. Démarre quand tu veux.");return}
+    if(startPt&&gps&&dist(gps,[startPt.la,startPt.lo])>60){waitStart=true;$("go").textContent="Annuler l’attente";checkWait();return}
+    startWalk();return}
   if(confirm("Abandonner la balade ? Les rues de cette balade ne seront pas enregistrées dans ton historique."))finish(false)};
 $("ov").onclick=overview;$("rep").onclick=reportForm;$("mRep").onclick=reportForm;$("rc").onclick=startCam;
 $("reset").onclick=()=>{if(walking||!confirm("Effacer tout l’historique des rues parcourues ?"))return;ready=null;failKey="";store={resetAt:Date.now(),walks:[],favs:store.favs,notes:store.notes,obs:store.obs};saveStore(true);closeMenu();recompute();sv++;refreshSeen();show(null);sync();msg("Historique effacé.");soon()};
@@ -632,6 +657,7 @@ async function loadDEM(){const g0=gv;if(!P.length)return;ELE=null;let a=90,b=-90
   if(FL.flat){ready=null;failKey="";soon()}if(cur&&!walking){$("sV").textContent="+"+Math.round(climb(cur.ns))+" m"}}
 // ---------- Panneau des filtres ----------
 function setChips(){const t=[];if(FL.read)t.push("📚 Lecture");if(FL.food)t.push("🍽 "+([CUIS[FL.cu]&&CUIS[FL.cu][0].replace(/^\S+ /,"").replace(/ \(.*\)/,""),DIETL[FL.diet]].filter(Boolean).join(", ")||"Gourmande"));
+  if(startPt)t.unshift("🚩 Départ : "+startPt.label.split(",")[0]);
   if(FL.wc)t.push("🚻 Toilettes");if(FL.water)t.push("🚰 Eau");if(FL.flat)t.push("⛰ Plat");
   if(FL.calm)t.push(FL.calm>1?"🔇 Très calme":"🔉 Calme");if(FL.shade)t.push("🌳 Ombre");if(FL.wet)t.push("💧 Bord de l’eau");if(FL.nature)t.push("🦜 Faune et flore");
   if(FL.end!="loop")t.push("🏁 "+MODEL[FL.end][0]+" "+MODEL[FL.end][1]+(FL.line?" "+FL.line:""));
@@ -644,7 +670,12 @@ function filterPanel(){const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":
   if(FL.end!="loop"&&!LT[FL.end]&&POIS.length){} // mode choisi absent ici : on le laisse affiché, la balade signalera l'absence
   const mlab=m=>MODEL[m][0]+" "+MODEL[m][1]+(m=="train"&&LT[m]&&LT[m].nets.size?" ("+[...LT[m].nets].slice(0,3).join(", ")+")":"");
   const lines=FL.end!="loop"&&LT[FL.end]?[...LT[FL.end].lines.values()].sort((a,b)=>a.ref.localeCompare(b.ref,"fr",{numeric:true})):[];
+  const sm=startPt?(startPt.label=="Point choisi sur la carte"?"map":"addr"):(sMode||"me");
   openPanel("🎛 Filtres de balade",
+    '<h3>🚩 Départ de la balade</h3>'+'<div class="seg">'+[["me","🧭 Ma position"],["addr","🔎 Une adresse"],["map","👆 Sur la carte"]].map(([v,l])=>'<button data-st="'+v+'" class="'+(sm==v?"on":"")+'">'+l+'</button>').join("")+'</div>'+
+    (startPt?'<div class="scur">🚩 '+esc(startPt.label)+'</div>':"")+
+    (sm=="addr"?'<form class="sbox" id="sForm"><input id="sQ" type="search" enterkeyhint="search" placeholder="Adresse, lieu, gare…" autocomplete="off" value="'+esc(sQ)+'"><button class="p" type="submit">Rechercher</button></form><div class="sres" id="sRes"></div>':"")+
+    (sm=="map"&&!startPt?'<p class="empty" style="margin:-2px 0 10px">Touche « Sur la carte » puis le point de départ voulu.</p>':"")+
     '<h3>🏁 Fin de la balade</h3>'+seg("end",[["loop","🔁 Retour au départ"],...modes.map(m=>[m,mlab(m)]),...(FL.end!="loop"&&!modes.includes(FL.end)?[[FL.end,mlab(FL.end)]]:[])])+
     (FL.end!="loop"?'<div class="lpick"><button class="lrow'+(FL.line?"":" on")+'" data-l=""><span class="lany">'+MODEL[FL.end][0]+'</span><span>N’importe quelle ligne de '+MODEL[FL.end][1].toLowerCase()+'</span></button>'+
       lines.map(l=>'<button class="lrow'+(FL.line==l.ref?" on":"")+'" data-l="'+esc(l.ref)+'">'+badge(l)+'<span>'+esc(l.name&&l.name!=l.ref?l.name.replace(/^.*?:\s*/,"").slice(0,70):MODEL[l.m][1]+" "+l.ref)+'</span></button>').join("")+'</div>'
@@ -668,8 +699,23 @@ function filterPanel(){const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":
   if($("fCu"))$("fCu").onchange=e=>{FL.cu=e.target.value;saveF()};if($("fDiet"))$("fDiet").onchange=e=>{FL.diet=e.target.value;saveF()};
   $("pBody").querySelectorAll(".lrow").forEach(b=>b.onclick=()=>{FL.line=b.dataset.l;saveF();filterPanel()});
   const lon=$("pBody").querySelector(".lrow.on");if(lon&&lon.dataset.l){const L=lon.parentNode;L.scrollTop=lon.offsetTop-L.offsetTop-L.clientHeight/2+lon.offsetHeight/2}
+  $("pBody").querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{const v=b.dataset.st;sMode=v;
+    if(v=="me"){if(startPt||manual)locate();filterPanel()}else if(v=="map")startPick();else{filterPanel();setTimeout(()=>$("sQ")&&$("sQ").focus(),50)}});
+  if($("sForm")){$("sForm").onsubmit=e=>{e.preventDefault();geoSearch($("sQ").value)};if(sHits.length)drawHits()}
   $("fNone").onclick=()=>{if(!fAny())return;FL={...FL0};saveF();filterPanel()};
   $("fGo").onclick=()=>{$("panel").style.display="none";$("gen").click()}}
+let sMode="",sQ="",sHits=[],sBusy=false;
+function drawHits(){const R=$("sRes");if(!R)return;R.innerHTML=sHits.length?sHits.map((h,i)=>'<button data-h="'+i+'"><b>'+esc(h.n)+'</b><small>'+esc(h.d)+'</small></button>').join(""):'<p class="empty">Aucun résultat. Essaie avec la ville, par exemple « 12 rue Didouche Mourad, Alger ».</p>';
+  R.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{const h=sHits[+b.dataset.h];sHits=[];setStart(h.la,h.lo,h.n+(h.d?", "+h.d:""),true);$("panel").style.display="none"})}
+async function geoSearch(q){q=(q||"").trim();sQ=q;if(q.length<3||sBusy)return;sBusy=true;const R=$("sRes");if(R)R.innerHTML='<p class="empty">Recherche…</p>';
+  const near=gps||pos||last,out=[];
+  try{const u="https://photon.komoot.io/api/?limit=6&lang=fr&q="+encodeURIComponent(q)+(near?"&lat="+near[0].toFixed(4)+"&lon="+near[1].toFixed(4):"");
+    const j=await (await fetch(u)).json();(j.features||[]).forEach(f=>{const p=f.properties||{},c=f.geometry&&f.geometry.coordinates;if(!c)return;
+      const n=p.name||[p.housenumber,p.street].filter(Boolean).join(" ")||p.city||q,st=p.name&&p.street?[p.housenumber,p.street].filter(Boolean).join(" "):"";
+      out.push({n,d:[st,[p.postcode,p.city||p.town||p.village].filter(Boolean).join(" "),p.country].filter(x=>x&&x!=n).join(", "),la:c[1],lo:c[0]})})}catch(e){}
+  if(!out.length)try{const j=await (await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=fr&q="+encodeURIComponent(q))).json();
+    j.forEach(r=>{const parts=(r.display_name||"").split(", ");out.push({n:parts[0],d:parts.slice(1,4).join(", "),la:+r.lat,lo:+r.lon})})}catch(e){}
+  sHits=out;sBusy=false;drawHits()}
 function saveF(){LS("sway-filters",FL);ready=null;failKey="";setChips();refreshPois();soon();if(FL.nature)loadNature()}
 $("flt").onclick=filterPanel;setChips();
 
