@@ -3,7 +3,7 @@
 # rangé en petits fichiers par carré de 0,05° (~5 km), publiés sur GitHub Pages.
 # Usage :  build_catalogue.py <pays> <catalogue.osm.pbf> <lignes.osm.pbf> <contour.poly> <dossier_sortie>
 #          build_catalogue.py --manifest <dossier_sortie>
-import sys, os, json, math, re, time
+import sys, os, json, math, re, time, gzip
 import osmium
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -95,16 +95,8 @@ class Out:
             for gi in c["water"]:
                 g = s.geoms[gi]; d.line([px(g[x], g[x + 1]) for x in range(0, len(g), 2)], fill=255, width=1)
             out["rw"] = W.filter(ImageFilter.MaxFilter(9)).point(lambda v: 255 if v else 0).convert("1")  # ~60 m autour de l'eau
-        res = {}
-        for k, im in out.items():
-            a = np.array(im, dtype=np.uint8)
-            if not a.any(): continue
-            rows = {}
-            for r in np.nonzero(a.any(axis=1))[0]:
-                row = np.concatenate(([0], a[r], [0])); dd = np.diff(row.astype(np.int8)); st = np.nonzero(dd == 1)[0]; en = np.nonzero(dd == -1)[0]
-                rows[str(int(r))] = [int(v) for p in zip(st, en - st) for v in p]
-            res[k] = rows
-        return res
+        # trames non vides seulement (images noir et blanc : quelques centaines d'octets en PNG)
+        return {k: im for k, im in out.items() if np.array(im, dtype=np.uint8).any()}
 
 def build(country, cat_pbf, rt_pbf, poly, outdir):
     t0 = time.time(); O = Out()
@@ -170,9 +162,10 @@ def build(country, cat_pbf, rt_pbf, poly, outdir):
     H().apply_file(cat_pbf, locations=True, idx="flex_mem")
     # 3) écriture, fusion avec un pays voisin déjà écrit (zones frontalières)
     cdir = os.path.join(outdir, "cells"); os.makedirs(cdir, exist_ok=True); n = 0
+    # format compact : lieux en .json.gz (positions en 1/100 000 de degré depuis le coin du carré), ombre et eau en PNG noir et blanc
     for k, c in O.cells.items():
-        f = os.path.join(cdir, k + ".json")
-        old = json.load(open(f)) if os.path.exists(f) else None
+        f = os.path.join(cdir, k + ".json.gz"); o = origin(k)
+        old = json.load(gzip.open(f, "rt", encoding="utf-8")) if os.path.exists(f) else None
         lines = []; li = {}
         def L(lab):
             if lab not in li: li[lab] = len(lines); lines.append(lab.split("|"))
@@ -180,14 +173,21 @@ def build(country, cat_pbf, rt_pbf, poly, outdir):
         pois = dict(c["pois"]); stops = {str(i): s for i, s in c["stops"].items()}
         rast = O.raster(k)
         if old:
-            for p in old["p"]: pois.setdefault(p[0], p[1:])
-            for s in old["s"]: stops.setdefault(s[0], [s[1], s[2], s[3], s[4], ["|".join(old["l"][x]) for x in s[5]]])
-            for key in ("rt", "rg", "rw"):   # carré frontalier vu par deux pays : on garde la trame la plus remplie
-                if key in old and (key not in rast or len(json.dumps(old[key])) > len(json.dumps(rast[key]))): rast[key] = old[key]
-        out = {"v": 2, "n": N, "n2": N2, "p": [[i] + v for i, v in pois.items()],
-               "s": [[i, s[0], s[1], s[2], s[3], [L(x) for x in s[4]]] for i, s in stops.items()], "l": lines}
-        out.update(rast)
-        json.dump(out, open(f, "w"), separators=(",", ":"), ensure_ascii=False); n += 1
+            for p in old["p"]: pois.setdefault(p[0], [p[1], p[2], p[3], o[0] + p[4] / SCALE, o[1] + p[5] / SCALE, p[6], p[7]])
+            for s in old["s"]: stops.setdefault(s[0], [s[1], o[0] + s[2] / SCALE, o[1] + s[3] / SCALE, s[4], ["|".join(old["l"][x]) for x in s[5]]])
+        for key, im in list(rast.items()):   # carré frontalier vu par deux pays : on superpose les deux trames
+            pf = os.path.join(cdir, "%s-%s.png" % (k, key[1]))
+            if os.path.exists(pf): rast[key] = Image.fromarray(np.array(Image.open(pf).convert("1")) | np.array(im)).convert("1")
+        for key in ("rt", "rg", "rw"):
+            pf = os.path.join(cdir, "%s-%s.png" % (k, key[1]))
+            if key not in rast and os.path.exists(pf): rast[key] = Image.open(pf).convert("1")
+        rel = lambda la, lo: [round((la - o[0]) * SCALE), round((lo - o[1]) * SCALE)]
+        out = {"v": 3, "n": N, "n2": N2, "r": "".join(x[1] for x in ("rt", "rg", "rw") if x in rast),
+               "p": [[i, v[0], v[1], v[2]] + rel(v[3], v[4]) + [v[5], v[6]] for i, v in pois.items()],
+               "s": [[i, s_[0]] + rel(s_[1], s_[2]) + [s_[3], [L(x) for x in s_[4]]] for i, s_ in stops.items()], "l": lines}
+        with gzip.open(f, "wt", encoding="utf-8", compresslevel=9) as fh: json.dump(out, fh, separators=(",", ":"), ensure_ascii=False)
+        for key, im in rast.items(): im.save(os.path.join(cdir, "%s-%s.png" % (k, key[1])), optimize=True)
+        n += 1
     # 4) carrés couverts par ce pays (d'après son contour officiel Geofabrik)
     polys = []; cur = None; sect = False; lines_ = [l.strip() for l in open(poly) if l.strip()]
     for s_ in lines_[1:]:
@@ -231,7 +231,7 @@ def manifest(outdir):
         if r and r[-1][1] == j - 1: r[-1][1] = j
         else: r.append([j, j])
     size = sum(os.path.getsize(os.path.join(outdir, "cells", f)) for f in os.listdir(os.path.join(outdir, "cells")))
-    json.dump({"v": 1, "date": time.strftime("%Y-%m-%d"), "cell": CELL, "scale": SCALE, "countries": countries, "rows": rows, "bytes": size},
+    json.dump({"v": 3, "date": time.strftime("%Y-%m-%d"), "cell": CELL, "scale": SCALE, "countries": countries, "rows": rows, "bytes": size},
               open(os.path.join(outdir, "manifest.json"), "w"), separators=(",", ":"))
     print("manifeste : pays %s, %d carrés couverts, %.1f Mo de données" % (countries, len(set(cov)), size / 1e6))
 
