@@ -56,7 +56,7 @@ jobs:
           fi
           if [ -f cat/manifest.json ]; then
             rm -rf cat/.git
-            TAILLE=$(du -sm cat | cut -f1)
+            TAILLE=$(du -sm --apparent-size cat | cut -f1)
             if [ "$TAILLE" -lt 850 ]; then
               mkdir -p _site/catalogue
               cp -r cat/. _site/catalogue/
