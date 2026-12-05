@@ -229,9 +229,9 @@ const LQ={c:()=>CULT,s:()=>HW+'(nwr["tourism"~"^(museum|gallery|attraction|artwo
 // forme de secours (une couche par requête, sans repère ni « foreach »), si un serveur refusait la forme compacte
 const LQ0={t:()=>'(node["highway"="bus_stop"];node["public_transport"~"^(platform|stop_position|station)$"];node["railway"~"^(station|halt|tram_stop)$"];);out qt;rel["type"="route"]["route"~"^(subway|tram|train|light_rail|bus|trolleybus|monorail)$"];out body qt;'};
 let legacyQ=false;
-async function fetchOSM(bb,LY,sig,one){
+async function fetchOSM(bb,LY,sig,one,raw){
   // une seule requête pour toutes les couches demandées, séparées par des repères pour les distinguer à l'arrivée
-  const q='[out:json][timeout:25][bbox:'+bb.join(",")+'];'+(one?(LQ0[one]||LQ[one])(bb.join(",")):LY.map(l=>'make L l="'+l+'";out;'+LQ[l](bb.join(","))).join(""));
+  const q='[out:json][timeout:25][bbox:'+bb.join(",")+'];'+(raw?raw:one?(LQ0[one]||LQ[one])(bb.join(",")):LY.map(l=>'make L l="'+l+'";out;'+LQ[l](bb.join(","))).join(""));
   // Un serveur à la fois (les serveurs gratuits refusent les rafales) ; s'il tarde ou refuse, le suivant prend le relais.
   const ac=new AbortController(),stop=()=>ac.abort();if(sig){if(sig.aborted)throw "abort";sig.addEventListener("abort",stop)}
   const start=srvRot++%SRV.length;
@@ -324,7 +324,7 @@ function useGraph(gs,c,R){P=[];OID=[];adj=[];E=[];const oi=new Map(),ek=new Set(
   for(let i=0;i<P.length;i++)if(comp[i]<0){const st=[i];comp[i]=i;let n=0;while(st.length){const u=st.pop();n++;for(const x of adj[u])if(comp[x.to]<0){comp[x.to]=i;st.push(x.to)}}if(n>bn){bn=n;mainC=i}}
   buildGrid();GP0=[];gs.forEach(g=>(g.pois||[]).forEach(q=>GP0.push(q)));applyExtras(XG);
   setTimeout(loadDEM,50);
-  gc=c;gR=R;gv++;ready=null;failKey="";refreshSeen();refreshPois();if(FL.nature)setTimeout(loadNature,400)}
+  gc=c;gR=R;gv++;ready=null;failKey="";if(!walking&&cur)show(null);refreshSeen();refreshPois();if(FL.nature)setTimeout(loadNature,400);catApply();catWant(catNeeded(),true);catWant(catBase(),false)}
 let gLY=new Set(),XG=[],GP0=[];
 function applyExtras(gs){const pm=new Map();GP0.forEach(q=>pm.set(q.id,q));gs.forEach(g=>(g.pois||[]).forEach(q=>pm.set(q.id,q)));POIS=[...pm.values()];
   POIS=groupStops(POIS);envCompute(gs);
@@ -482,9 +482,81 @@ async function tilesGraph(c,R,sig){const L=tilesAround(c,R),out=[];let i=0;
   const w=async()=>{while(i<L.length){const[x,y]=L[i++];out.push({x,y,tile:await getTile(x,y,sig)})}};
   await Promise.all([w(),w(),w(),w(),w(),w()]);const g=graphFromTiles(out);if(g.ea.length<20)throw "empty";return g}
 // couches du catalogue : c = lieux culturels, f = restaurants/toilettes/eau/parcs, t = arrêts et lignes, a = arbres/verdure/eau (seulement si ombre ou bord de l'eau)
-const catLayers=()=>["c","f","t",...(FL.shade||FL.wet?["a"]:[])];
-// couches indispensables AVANT de proposer, selon les filtres choisis (sinon la balade part tout de suite)
-const needLayers=()=>[...(FL.read||FL.food||FL.wc||FL.water?["f"]:[]),...(FL.end!="loop"?["t"]:[]),...(FL.shade||FL.wet?["a"]:[])];
+// ---------- Catalogue ciblé : une petite demande par filtre, lancée dès que tu le coches ----------
+// Exemple : « halal » ne télécharge que les restaurants halal du quartier (quelques dizaines de points) : réponse en 1 à 2 s.
+const FOODQ='["amenity"~"^(restaurant|cafe|fast_food|ice_cream)$"]["name"]',SHOPQ='["shop"~"^(bakery|pastry|confectionery)$"]["name"]';
+const STOPQ='(node["highway"="bus_stop"];node["public_transport"~"^(platform|stop_position|station)$"];node["railway"~"^(station|halt|tram_stop)$"];)->.s;.s out qt;';
+const linesQ=re=>STOPQ+'rel(bn.s)["type"="route"]["route"~"^('+re+')$"]->.r;foreach.r->.x{.x out tags qt;node.s(r.x);out ids qt;}';
+function catQuery(name){const[n,a,b]=name.split(":");
+  if(n=="cult")return CULT;
+  if(n=="read")return '(nwr["amenity"~"^(library|public_bookcase)$"]["name"];nwr["leisure"~"^(park|garden)$"]["name"];);out center tags qt;';
+  if(n=="wc")return 'nwr["amenity"="toilets"];out center tags qt;';
+  if(n=="water")return '(nwr["amenity"="drinking_water"];nwr["amenity"="fountain"]["drinking_water"="yes"];);out center tags qt;';
+  if(n=="food"){const cu=a&&CUIS[a],dq=b?'["diet:'+b+'"~"^(yes|only|limited)$"]':"",cq=cu?'["cuisine"~"'+cu[1].source+'"]':"";
+    const kk={cafe:'["amenity"="cafe"]',boulangerie:SHOPQ,glace:'["amenity"="ice_cream"]',burger:'["amenity"="fast_food"]'}[a];
+    return '(nwr'+FOODQ+cq+dq+';nwr'+SHOPQ+cq+dq+';'+(kk?'nwr'+kk+'["name"]'+dq+';':'')+');out center tags qt;'}
+  if(n=="rail")return linesQ("subway|tram|train|light_rail|monorail");
+  if(n=="bus")return linesQ("bus|trolleybus");
+  if(n=="water2")return '(way["waterway"~"^(river|canal|stream|riverbank)$"];way["natural"~"^(water|coastline|beach)$"];);out geom qt;(rel["natural"="water"];rel["waterway"="riverbank"];);out geom(BB) qt;';
+  if(n=="trees")return 'node["natural"="tree"];out skel qt;(way["natural"="tree_row"];way["leisure"~"^(park|garden|nature_reserve)$"];way["landuse"~"^(forest|recreation_ground|cemetery|village_green)$"];way["natural"~"^(wood|scrub)$"];);out geom qt;(rel["leisure"="park"];rel["natural"="wood"];rel["landuse"="forest"];);out geom(BB) qt;'}
+// rayon d'une demande : le quartier de la balade (les restaurants « au hasard » : plus près, ils sont partout)
+const catR=name=>name=="food::"?Math.min(gR,1300):gR;
+// ce que les filtres choisis demandent
+function catGroups(){const L=[];if(FL.read)L.push(["read"]);if(FL.wc)L.push(["wc"]);if(FL.water)L.push(["water"]);
+  // repas : la demande ciblée couvre tout le quartier ; en attendant, les restaurants proches déjà reçus (avec cuisine et halal) suffisent
+  if(FL.food){const k="food:"+(FL.cu||"")+":"+(FL.diet||"");L.push(k=="food::"?[k]:[k,"food::"])}
+  if(FL.end=="bus")L.push(["bus"]);else if(FL.end!="loop")L.push(["rail"]);
+  if(FL.shade)L.push(["trees"]);if(FL.wet)L.push(["water2"]);return L}
+const catNeeded=()=>catGroups().map(g=>g[0]);
+// préparé d'avance à chaque nouveau quartier, filtres cochés ou non : la plupart des filtres sont alors instantanés
+const catBase=()=>["rail","food::","wc","water","read","cult","bus"];
+const CAT=new Map();let catQ=[],catLive=0,catVer=0;
+const catKey=name=>name+"@"+(gc?Math.round(gc[0]/.005)+","+Math.round(gc[1]/.005):"")+"@"+Math.ceil(catR(name)/500)*500;
+const catHas=name=>{const e=CAT.get(catKey(name));return e&&e.st=="ok"};
+function catParse(name,els){const out={pois:[]};const n=name.split(":")[0];
+  if(n=="rail"||n=="bus"){const ST=new Map(),MODE={subway:"metro",monorail:"metro",tram:"tram",train:"train",light_rail:"train",bus:"bus",trolleybus:"bus"};let lab=null,m=null;
+    els.forEach(x=>{if(x.type=="relation"){const t=x.tags||{};m=MODE[t.route];lab=m?[m,(t.ref||t.name||"").slice(0,40),t.colour||"",t.network||"",(t.name||"").slice(0,90)].join("|"):null;
+        if(lab&&x.members)x.members.forEach(mb=>{const q=mb.type=="node"&&ST.get(mb.ref);if(q){q.md.add(m);q.ln.add(lab)}});return}
+      if(x.type!="node")return;if(x.lat==null){const q=ST.get(x.id);if(q&&lab){q.md.add(m);q.ln.add(lab)}return}
+      const t=x.tags;if(!t||!(t.highway=="bus_stop"||t.public_transport||/^(station|halt|tram_stop)$/.test(t.railway||"")))return;const md=new Set();
+      if(n=="rail"){if(t.railway=="tram_stop"||t.tram=="yes")md.add("tram");if(t.station=="subway"||t.subway=="yes")md.add("metro");
+        if((/^(station|halt)$/.test(t.railway||"")&&t.station!="subway"&&!t.subway)||t.train=="yes"||t.station=="train"||t.light_rail=="yes")md.add("train")}
+      else if(t.highway=="bus_stop"||t.bus=="yes"||t.trolleybus=="yes")md.add("bus");
+      ST.set(x.id,{n:t.name||"",la:x.lat,lo:x.lon,md,ln:new Set()})});
+    ST.forEach((q,id)=>{if(!q.md.size||!q.ln.size&&n=="rail"&&!q.md.size)return;if(!q.md.size)return;const md=[...q.md],k=["metro","train","tram","bus"].find(x=>q.md.has(x));
+      out.pois.push({id:"t"+id+n,c:"stop",k,md,ln:[...q.ln],n:q.n||kindOf(k)[1],la:q.la,lo:q.lo})});return out}
+  if(n=="trees"||n=="water2"){const tp=[],wp=[],gp=[];
+    const sample=(geo,step,A)=>{let prev=null;for(const g of geo){if(!g){prev=null;continue}if(prev){const d=dist([prev.lat,prev.lon],[g.lat,g.lon]),k=Math.ceil(d/step);
+        for(let i=1;i<=k;i++)A.push(prev.lat+(g.lat-prev.lat)*i/k,prev.lon+(g.lon-prev.lon)*i/k)}else A.push(g.lat,g.lon);prev=g}};
+    els.forEach(x=>{if(x.type=="node"&&!x.tags){tp.push(x.lat,x.lon);return}const t=x.tags;if(!t)return;
+      const geos=x.geometry?[x.geometry]:x.members?x.members.filter(m=>m.geometry&&m.role!="inner").map(m=>m.geometry):[];if(!geos.length)return;
+      if(n=="water2"){geos.forEach(g=>sample(g,15,wp));return}
+      if(t.natural=="tree_row"){geos.forEach(g=>sample(g,8,tp));return}
+      if(x.geometry&&x.geometry.length>3){const g=x.geometry,a=g[0],l=g[g.length-1];if(a&&l&&a.lat==l.lat&&a.lon==l.lon){const pts=[];g.forEach(p=>pts.push(p.lat,p.lon));gp.push({id:x.id,p:Float32Array.from(pts)});return}}
+      geos.forEach(g=>sample(g,20,tp))});
+    return{pois:[],tp:Float32Array.from(tp),wp:Float32Array.from(wp),gp}}
+  els.forEach(x=>{const t=x.tags;if(!t)return;const q=poiOf(t);if(!q)return;const la=x.lat??(x.center&&x.center.lat),lo=x.lon??(x.center&&x.center.lon);if(la==null)return;out.pois.push({id:x.type[0]+x.id,...q,la,lo})});
+  return out}
+// file d'attente : deux demandes à la fois au plus (les serveurs gratuits refusent les rafales), les filtres cochés passent devant
+function catWant(names,front){names.forEach(n=>{const k=catKey(n);const e=CAT.get(k);if(e&&(e.st=="ok"||e.st=="run"))return;if(e&&e.st=="err"&&Date.now()-e.t<15000)return;
+    const i=catQ.findIndex(q=>q.k==k);if(i>=0){if(front&&!catQ[i].pr){const it=catQ.splice(i,1)[0];it.pr=1;catQ.unshift(it)}return}
+    const it={k,n,c:gc.slice(),R:catR(n)+300,pr:front?1:0};front?catQ.unshift(it):catQ.push(it)});catPump()}
+async function catPump(){while(catQ.length&&(catLive<2||(catQ[0].pr&&catLive<4))){const it=catQ.shift();if(CAT.get(it.k)&&CAT.get(it.k).st=="run")continue;catLive++;catRun(it).finally(()=>{catLive--;catPump()})}}
+async function catRun(it){const e={st:"run",t:Date.now()};CAT.set(it.k,e);
+  try{const d=await idb();const c=await new Promise(ok=>{const q=d.transaction("cells5").objectStore("cells5").get("cat|"+it.k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});
+    if(c&&Date.now()-c.t<FRESH){e.v=c.g;e.st="ok";catApply();return}}catch(er){}
+  try{const dla=it.R/110540,dlo=it.R/(111320*Math.cos(it.c[0]*.01745)),bb=[it.c[0]-dla,it.c[1]-dlo,it.c[0]+dla,it.c[1]+dlo].map(x=>+x.toFixed(5));
+    const js=await fetchOSM(bb,[],null,null,catQuery(it.n).replace(/BB/g,bb.join(",")));e.v=catParse(it.n,js.elements);e.st="ok";e.t=Date.now();
+    try{const d=await idb();d.transaction("cells5","readwrite").objectStore("cells5").put({t:Date.now(),g:e.v},"cat|"+it.k)}catch(er){}catApply()}
+  catch(er){e.st="err";e.t=Date.now();catVer++}}
+// les lieux reçus rejoignent le plan (sans le reconstruire : la balade affichée reste valable)
+function catApply(){if(!E.length)return;const recs=[];CAT.forEach((e,k)=>{if(e.st=="ok"&&k.split("@")[1]==catKey("x").split("@")[1])recs.push(e.v)});
+  XG=recs;applyExtras(XG);catVer++;ready=null;failKey="";refreshPois();if(fOpen())filterPanel();if(!walking)soon()}
+// prêt pour les filtres choisis ?
+const catReady=()=>catGroups().every(g=>g.some(catHas));
+function catWait(ms){return new Promise((ok,ko)=>{const t0=Date.now(),tick=()=>{if(catReady())return ok();
+    const bad=catGroups().find(g=>g.every(n=>{const e=CAT.get(catKey(n));return e&&e.st=="err"}));if(bad||Date.now()-t0>ms)return ko("net");
+    msg("Recherche des lieux pour tes filtres… "+Math.round((Date.now()-t0)/1000)+" s");setTimeout(tick,250)};tick()})}
 // téléchargement de couches OSM par blocs (catalogue, ou rues en secours)
 async function fetchCells(c,R,LY,bg,label){const lab=()=>typeof label=="function"?label():label;const keys=cellsFor(c,R),got=await cellsGet(keys,LY),miss=keys.filter(k=>LY.some(l=>!got.get(k)[l]));let failed=0;
   if(miss.length){const ac=new AbortController();if(bg)preAC=ac;else if(preAC){preAC.abort();preAC=null}
@@ -503,28 +575,19 @@ async function loadGraph(c,R){
   const r=await fetchCells(c,R,["s"],false,"Téléchargement des rues de ce quartier (une seule fois)… ");
   const core=new Set(cellsFor(c,Math.min(R,700)));if(r.keys.some(k=>core.has(k)&&!r.got.get(k).s))throw "net";
   useGraph(r.keys.map(k=>r.got.get(k).s).filter(Boolean),c,R);GSRC="osm";partialT=r.failed?Date.now():0}
-// catalogue : en arrière-plan ; on ne l'attend que si un filtre choisi en a besoin
-async function loadExtras(c,R){const LY=catLayers();
-  const r=await fetchCells(c,R,LY,false,()=>xWait?"Recherche des lieux pour tes filtres… ":"");
-  const recs=r.keys.map(k=>{const o=r.got.get(k);return{pois:[...((o.c&&o.c.pois)||[]),...((o.f&&o.f.pois)||[]),...((o.t&&o.t.pois)||[])],tp:o.a&&o.a.tp,wp:o.a&&o.a.wp,gp:o.a&&o.a.gp}});
-  recs.LY=LY.filter(l=>r.keys.every(k=>r.got.get(k)[l]));XG=recs;xc=c;xR=R;applyExtras(XG);ready=null;failKey="";refreshPois();
-  if(r.failed){partialT=Date.now();setTimeout(()=>{if(!walking)toast("Une partie des lieux du quartier n’a pas pu être chargée. Réessaie plus tard pour tout avoir.")},600)}
-  if(fOpen())filterPanel();if(!walking)soon()}
 // rayon utile : une boucle de L mètres s'éloigne d'environ 0,25 L du départ
 // longueur visée : soit une durée (à l'allure choisie), soit une distance
 const targetLen=()=>{const v=$("dur").value;return v[0]=="k"?+v.slice(1)*1000:+$("pace").value*+v/60*1000};
 const needR=()=>Math.max(500,Math.min(2600,targetLen()*.28+150));
-// retry : catalogue incomplet → on retente les blocs manquants (les autres sont déjà sur l'appareil), au plus toutes les 20 s
 async function ensureAsync(retry){if(walking)return false;const R=needR();let ch=false;
   if(!(gc&&dist(gc,pos)+R<=gR)){await loadGraph(pos.slice(),R+250);ch=true}
-  const rt=retry&&partialT&&Date.now()-partialT>20000;
-  if((!(xc&&dist(xc,pos)+R<=xR&&catLayers().every(l=>gLY.has(l)))||rt)&&!xP){if(rt)partialT=0;xP=loadExtras(gc,gR).catch(()=>{}).finally(()=>{xP=null;xWait=false})}
-  if(needLayers().some(l=>!gLY.has(l))&&xP){xWait=true;await xP;ch=true;if(needLayers().some(l=>!gLY.has(l)))throw "net"}
+  catWant(catNeeded(),true);catWant(catBase(),false);
+  if(!catReady()){if(retry)catNeeded().forEach(n=>{const e=CAT.get(catKey(n));if(e&&e.st=="err"){CAT.delete(catKey(n))}});catWant(catNeeded(),true);await catWait(30000);ch=true}
   return ch}
 function ensure(retry){if(!loading)loading=ensureAsync(retry).finally(()=>loading=null);return loading}
-// En tâche de fond : prépare les tuiles et le catalogue autour, pour que les prochaines balades soient instantanées
-let pre=false;function prefetch(){if(pre||dlBusy||!pos||walking)return;pre=true;const c=pos.slice(),R=needR()*1.6+300;
-  Promise.all(tilesAround(c,R).slice(0,30).map(([x,y])=>getTile(x,y).catch(()=>{}))).then(()=>fetchCells(c,R,catLayers(),true,"")).catch(()=>{}).finally(()=>pre=false)}
+// En tâche de fond : prépare les tuiles autour, pour que les prochaines balades soient instantanées
+let pre=false;function prefetch(){if(pre||!pos||walking)return;pre=true;const c=pos.slice(),R=needR()*1.6+300;
+  Promise.all(tilesAround(c,R).slice(0,30).map(([x,y])=>getTile(x,y).catch(()=>{}))).catch(()=>{}).finally(()=>pre=false)}
 // Historique d'avant (rues identifiées par OpenStreetMap) : on retrouve les mêmes rues dans le nouveau plan
 async function aliasOld(){if(GSRC!="tiles"||!E.length)return;const old=new Set();store.walks.forEach(w=>w.k.forEach(k=>{if(+k.split("-")[0]<1e15)old.add(k)}));if(!old.size)return;
   const g0=gv,keys=cellsFor(gc,Math.min(gR,1500));let got=await cellsGet(keys,["s"]);
@@ -550,12 +613,12 @@ function route(s,t,cost){if(s<0||t<0)return null;const n=P.length,d=new Float64A
 const NZC=[[1,1,1,1],[1,1.2,2,3.5],[1,1.7,4.5,9]];
 const baseCost=e=>{const x=E[e];return x.len*x.f*(seen.has(x.k)?40:1)*(POI_SET.has(e)?.6:1)*(FL.flat&&x.g!=null?Math.min(15,1+(x.g/.04)**2):1)
   *(FL.calm?NZC[FL.calm][x.nz??1]:1)*(FL.shade?1+1.6*(1-(x.sh||0)):1)*(FL.wet?1+2.2*(1-(x.wt||0)):1)};
-async function generate(quiet){
+async function generate(quiet){const g0=gv; // si le plan change pendant le calcul, ce calcul est abandonné (sinon tracé incohérent)
   const Lt=targetLen(),s=nearNode(pos);if(s<0)return null;let k=1,best=null,bs=-1e9,loose=null,lb=1e9;const N=20;
   const SQ=stopsNeeded(P[s],Lt),EC=endCands(P[s],Lt),open=EC&&EC.length>0;
   if(EC&&!EC.length)SQ.missing.push("une station "+MODEL[FL.end][1].toLowerCase()+(FL.line?" ligne "+FL.line:"")+" à bonne distance (balade en boucle à la place)");
   for(let i=0;i<N;i++){
-    if(!quiet)msg("Calcul de la balade… "+Math.round((i+1)/N*100)+" %");if(i%4==0)await new Promise(r=>setTimeout(r,0));
+    if(!quiet)msg("Calcul de la balade… "+Math.round((i+1)/N*100)+" %");if(i%4==0){await new Promise(r=>setTimeout(r,0));if(gv!=g0)return null}
     const r=Lt/6.8*k,th=Math.random()*6.283,used=new Map(),p0=P[s],kc=Math.cos(p0[0]*.01745);
     const stops=SQ.map(S=>pickStop(S.list,p0,r)).filter(Boolean);let mids=stops.map(q=>q.node),wp,end=null;
     if(open){ // balade ouverte : départ -> (pauses / détour) -> station d'arrivée
@@ -588,14 +651,14 @@ async function generate(quiet){
     const sc=-4*Math.abs(len-Lt)/Lt+4*nw+1.5*pk-4*rep-mn+.8*Math.min(1,np/4)-(FL.flat&&up!=null?up/20:0)+amb;
     if(sc>bs){bs=sc;best={es,ns,len,nw,pk,rep,stops,up,end}}
     if(i>=5&&best&&Math.abs(best.len-Lt)/Lt<.12&&best.nw>.85&&best.rep<.1&&!FL.flat&&!FL.calm&&!FL.shade&&!FL.wet)break}
-  best=best||loose;if(best)best.missing=SQ.missing;return best}
+  best=best||loose;if(gv!=g0)return null;if(best){best.missing=SQ.missing;best.gv=g0}return best}
 
 // ---------- Balade préparée en arrière-plan : affichage instantané au clic ----------
 let ready=null,prepBusy=false,failKey="",prepT=0;
 const okReady=r=>r&&r.gv==gv&&r.fk==fKey()&&r.dur==$("dur").value&&r.pace==$("pace").value&&r.sv==sv&&pos&&dist(pos,P[r.c.ns[0]])<80;
 let prepP=null;
 function prepare(){if(prepBusy||walking||!pos||!E.length||okReady(ready))return prepP;
-  if(!needLayers().every(l=>gLY.has(l))){if(!loading)ensure().then(r=>{if(r)soon()}).catch(()=>{});return null} // lieux des filtres pas encore chargés : on les charge d’abord
+  if(!catReady()){catWant(catNeeded(),true);return null} // lieux des filtres pas encore reçus : la proposition se fera à leur arrivée
   const key=[gv,$("dur").value,$("pace").value,sv,fKey(),nearNode(pos)].join("|");if(key==failKey)return null;
   prepBusy=true;const tag={gv,dur:$("dur").value,pace:$("pace").value,sv,fk:fKey()};
   prepP=(async()=>{try{const c=await generate(true);if(c&&tag.gv==gv)ready={...tag,c};else if(!c)failKey=key}catch(e){}
@@ -608,7 +671,7 @@ let wl=null;async function wake(on){try{if(on&&navigator.wakeLock)wl=await navig
 document.addEventListener("visibilitychange",()=>{if(walking&&document.visibilityState=="visible")wake(true)});
 const brg=(a,b)=>Math.atan2((b[1]-a[1])*Math.cos(a[0]*.01745),b[0]-a[0])*57.2958;
 function prepRoute(c){c.cum=[0];c.es.forEach((e,i)=>c.cum.push(c.cum[i]+E[e].len));c.total=c.cum[c.cum.length-1];return c}
-function show(c){cur=c?prepRoute(c):null;$("go").disabled=!c;
+function show(c){if(c&&c.gv!=null&&c.gv!=gv)c=null;cur=c?prepRoute(c):null;$("go").disabled=!c;
   if(!c){["sD","sT","sN","sV"].forEach(i=>$(i).textContent="–");setSrc("route",EMPTY);refreshPois();return}
   $("sD").textContent=(c.len/1000).toFixed(1)+" km";$("sT").textContent=Math.round(c.len/(+$("pace").value*1000/60))+" min";
   $("sN").textContent=Math.round(c.nw*100)+" %";const up=c.up!=null?c.up:climb(c.ns);$("sV").textContent=up==null?"–":"+"+Math.round(up)+" m";
@@ -742,7 +805,7 @@ function gotFix(p,center){const c=p.coords;
   if(gps&&Date.now()-gpsT<15000&&c.accuracy>acc*1.5)return; // on ne remplace pas une position précise récente par une moins bonne
   gps=[c.latitude,c.longitude];gpsT=Date.now();acc=c.accuracy||acc;if(manual&&!walking){me.setLngLat([gps[1],gps[0]]);if(!meOn){me.addTo(map);meOn=true}checkWait();return}
   setPos(gps,c.heading,c.accuracy);if(center&&!walking)map.jumpTo({center:[gps[1],gps[0]],zoom:16,pitch:45,bearing:0});
-  if(first){first=false;ensure().then(afterLoad).catch(()=>msg("Les serveurs de cartes ne répondent pas pour l’instant. Réessaie dans un instant."))}}
+  if(first){first=false;ensure().then(afterLoad).catch(()=>{if(E.length){afterLoad();if(!catReady())msg("Les lieux et stations de tes filtres ne répondent pas pour l’instant. Réessaie dans un instant, ou retire ces filtres pour une balade tout de suite.")}else msg("Les serveurs de cartes ne répondent pas pour l’instant. Réessaie dans un instant.")})}}
 function geoErr(e){if(gps)return;$("street").firstChild.textContent="Position indisponible";
   msg(e&&e.code==1?"Localisation refusée : autorise-la pour ce site dans les réglages du navigateur, ou touche la carte pour choisir ton départ.":"Position introuvable : vérifie que la localisation du téléphone est activée, ou touche la carte pour choisir ton départ.")}
 function locate(){if(!navigator.geolocation){msg("Ce navigateur ne donne pas la position. Touche la carte pour choisir ton départ.");return}
@@ -777,9 +840,9 @@ $("gen").onclick=async()=>{if(!pos){msg("Position inconnue : touche la carte.");
   try{await ensure(true);
     if(prepBusy){msg("Calcul de la balade…");await prepP} // un calcul est déjà en cours : on l'attend au lieu de recommencer
     if(okReady(ready)){const c=ready.c;ready=null;show(c)}
-    else{const c=await generate();c?show(c):msg("Aucune boucle trouvée ici. Essaie un autre point de départ.")}
+    else{let c=null;for(let t=0;t<3&&!c;t++){const g1=gv;c=await generate();if(!c&&gv==g1)break;if(gv!=g1)await ensure()}c?show(c):msg("Aucune boucle trouvée ici. Essaie un autre point de départ.")}
     soon()}
-  catch(e){msg(E.length&&needLayers().some(l=>!gLY.has(l))?"Les lieux et stations de tes filtres ne répondent pas pour l’instant. Réessaie dans un instant, ou retire ces filtres pour une balade tout de suite.":"Les serveurs de cartes ne répondent pas pour l’instant. Réessaie dans un instant.")}
+  catch(e){msg(E.length&&!catReady()?"Les lieux et stations de tes filtres ne répondent pas pour l’instant. Réessaie dans un instant, ou retire ces filtres pour une balade tout de suite.":"Les serveurs de cartes ne répondent pas pour l’instant. Réessaie dans un instant.")}
   $("gen").disabled=false};
 $("dur").onchange=$("pace").onchange=()=>{ready=null;failKey="";if(pos)ensure().then(()=>prepare()).catch(()=>{})};
 $("go").onclick=()=>{if(!walking){if(waitStart){waitStart=false;$("go").textContent="Démarrer";msg("Attente annulée. Démarre quand tu veux.");return}
@@ -903,9 +966,9 @@ function filterPanel(){const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":
     (sm=="addr"?'<form class="sbox" id="sForm"><input id="sQ" type="search" enterkeyhint="search" placeholder="Adresse, lieu, gare…" autocomplete="off" value="'+esc(sQ)+'"><button class="p" type="submit">Rechercher</button></form><div class="sres" id="sRes"></div>':"")+
     (sm=="map"&&!startPt?'<p class="empty" style="margin:-2px 0 10px">Touche « Sur la carte » puis le point de départ voulu.</p>':"")+
     '<h3>🏁 Fin de la balade</h3>'+seg("end",[["loop","🔁 Retour au départ"],...modes.map(m=>[m,mlab(m)]),...(FL.end!="loop"&&!modes.includes(FL.end)?[[FL.end,mlab(FL.end)]]:[])])+
-    (FL.end!="loop"?(xP&&!gLY.has("t")?'<p class="empty" style="margin:-4px 0 8px">⏳ Recherche des stations et des lignes…</p>':"")+'<div class="lpick"><button class="lrow'+(FL.line?"":" on")+'" data-l=""><span class="lany">'+MODEL[FL.end][0]+'</span><span>N’importe quelle ligne de '+MODEL[FL.end][1].toLowerCase()+'</span></button>'+
+    (FL.end!="loop"?(!catHas(FL.end=="bus"?"bus":"rail")?'<p class="empty" style="margin:-4px 0 8px">⏳ Recherche des stations et des lignes…</p>':"")+'<div class="lpick"><button class="lrow'+(FL.line?"":" on")+'" data-l=""><span class="lany">'+MODEL[FL.end][0]+'</span><span>N’importe quelle ligne de '+MODEL[FL.end][1].toLowerCase()+'</span></button>'+
       lines.map(l=>'<button class="lrow'+(FL.line==l.ref?" on":"")+'" data-l="'+esc(l.ref)+'">'+badge(l)+'<span>'+esc(l.name&&l.name!=l.ref?l.name.replace(/^.*?:\s*/,"").slice(0,70):MODEL[l.m][1]+" "+l.ref)+'</span></button>').join("")+'</div>'
-      :'<p class="empty" style="margin:-4px 0 10px">Ou termine ta balade à une station : '+(modes.length?"seuls les transports présents autour de toi sont proposés.":(gLY.has("t")?"aucun arrêt de transport trouvé autour de toi pour l’instant.":"⏳ recherche des arrêts autour de toi…"))+'</p>')+
+      :'<p class="empty" style="margin:-4px 0 10px">Ou termine ta balade à une station : '+(modes.length?"seuls les transports présents autour de toi sont proposés.":(catHas("rail")?"aucun arrêt de transport trouvé autour de toi pour l’instant.":"⏳ recherche des arrêts autour de toi…"))+'</p>')+
     '<h3>☕ Pauses sur le chemin</h3>'+
     tg("read","📚","Pause lecture","Bibliothèque, médiathèque, boîte à livres ou parc calme")+
     tg("food","🍽","Pause gourmande","Restaurant, café, boulangerie…")+
@@ -944,8 +1007,8 @@ async function geoSearch(q){q=(q||"").trim();sQ=q;if(q.length<3||sBusy)return;sB
   sHits=out;sBusy=false;drawHits()}
 const fOpen=()=>$("panel").style.display=="block"&&$("pTitle").textContent.includes("Filtres");
 function saveF(){LS("sway-filters",FL);ready=null;failKey="";setChips();refreshPois();soon();if(FL.nature)loadNature()
-  if(pos&&!walking&&!needLayers().every(l=>gLY.has(l))){const go=()=>ensure().then(r=>{if(r){soon();if(fOpen())filterPanel()}}).catch(()=>{});if(loading)loading.catch(()=>{}).finally(go);else go()}}
-$("flt").onclick=()=>{filterPanel();if(walking||!pos)return;const rt=!!partialT,go=()=>ensure(rt).then(r=>{if(!r)return;if(rt)show(null);soon();if(fOpen())filterPanel()}).catch(()=>{});if(loading)loading.catch(()=>{}).finally(go);else go()};setChips();
+  if(gc&&!walking)catWant(catNeeded(),true)}
+$("flt").onclick=()=>{filterPanel();if(walking||!gc)return;catWant(["rail","bus"],true)};setChips();
 
 // ---------- Lieux culturels : fiche, favoris, commentaires ----------
 const KIND={museum:["🏛","Musée"],gallery:["🖼","Galerie d’art"],attraction:["⭐","Lieu à voir"],artwork:["🗿","Œuvre d’art"],viewpoint:["👁","Point de vue"],
