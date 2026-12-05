@@ -132,7 +132,7 @@ let store=LS("sway-data");
 if(!store){store={resetAt:0,walks:[]};const old=LS("derive-walked");if(old&&old.length)store.walks.push({id:"local-"+Date.now(),t:Date.now(),km:0,k:old})}
 let seen=new Set(),sv=0;
 store.favs=store.favs||{};store.notes=store.notes||{};store.obs=store.obs||{};
-function recompute(){seen=new Set();store.walks.forEach(w=>w.k.forEach(k=>seen.add(k)))}recompute();
+var ALIAS=new Map();function recompute(){seen=new Set();const A=ALIAS;store.walks.forEach(w=>w.k.forEach(k=>{seen.add(k);const l=A&&A.get(k);if(l)l.forEach(x=>seen.add(x))}))}recompute();
 function saveStore(dirty){LS("sway-data",store);if(dirty)LS("sway-dirty",1)}
 let walk=null; // balade en cours : {ri, along, plan, done:Set, cov:Map, off, lastP}
 
@@ -219,7 +219,8 @@ const cellOfLL=(la,lo)=>Math.floor(la/CD)+"_"+Math.floor(lo/CD);
 //  s = rues + lieux culturels (toujours) · f = restaurants, toilettes, eau, parcs (filtres pauses)
 //  t = arrêts et lignes de transport (filtres et balade ouverte) · a = arbres, verdure, eau (ombre, bord de l'eau)
 const HW='way["highway"]["highway"!~"^(motorway|motorway_link|trunk|trunk_link|construction|proposed|raceway|bus_guideway|corridor|elevator|service|steps|platform|abandoned|disused|bridleway)$"]["footway"!~"^(sidewalk|crossing)$"]["foot"!="no"];out body qt;>;out skel qt;';
-const LQ={s:()=>HW+'(nwr["tourism"~"^(museum|gallery|attraction|artwork|viewpoint)$"]["name"];nwr["historic"]["name"];nwr["amenity"~"^(theatre|arts_centre|library|place_of_worship|fountain)$"]["name"];);out center tags qt;',
+const CULT='(nwr["tourism"~"^(museum|gallery|attraction|artwork|viewpoint)$"]["name"];nwr["historic"]["name"];nwr["amenity"~"^(theatre|arts_centre|library|place_of_worship|fountain)$"]["name"];);out center tags qt;';
+const LQ={c:()=>CULT,s:()=>HW+'(nwr["tourism"~"^(museum|gallery|attraction|artwork|viewpoint)$"]["name"];nwr["historic"]["name"];nwr["amenity"~"^(theatre|arts_centre|library|place_of_worship|fountain)$"]["name"];);out center tags qt;',
   f:()=>'(nwr["amenity"~"^(restaurant|cafe|fast_food|ice_cream|public_bookcase)$"]["name"];nwr["shop"~"^(bakery|pastry|confectionery)$"]["name"];nwr["leisure"~"^(park|garden)$"]["name"];nwr["amenity"~"^(toilets|drinking_water)$"];nwr["amenity"="fountain"]["drinking_water"="yes"];);out center tags qt;',
   // lignes : pour chaque ligne, seulement son nom et la liste de ses arrêts présents ici (bien plus léger que la ligne entière)
   t:()=>'(node["highway"="bus_stop"];node["public_transport"~"^(platform|stop_position|station)$"];node["railway"~"^(station|halt|tram_stop)$"];)->.s;.s out qt;rel(bn.s)["type"="route"]["route"~"^(subway|tram|train|light_rail|bus|trolleybus|monorail)$"]->.r;foreach.r->.x{.x out tags qt;node.s(r.x);out ids qt;}',
@@ -273,6 +274,7 @@ async function fetchLayers(miss,LY,sig){
       if(/^(private|no)$/.test(t.access||"")&&!FOOT_OK.test(t.foot||""))return;
       const cs=new Set();x.nodes.forEach(id=>{const q=nd.get(id);if(q)cs.add(cellOfLL(q.lat,q.lon))});cs.forEach(k=>{const l=per.get(k);if(l)l.push(x)})});
     const P=poisOf(els);per.forEach((ws,k)=>{const g=compact(ws,nd);g.pois=P.get(k);out.set(k+"|s",g)})}
+  if(seg.c){const P=poisOf(seg.c);P.forEach((l,k)=>out.set(k+"|c",{pois:l}))}
   if(seg.f){const P=poisOf(seg.f);P.forEach((l,k)=>out.set(k+"|f",{pois:l}))}
   if(seg.t){const ST=new Map(),MODE={subway:"metro",monorail:"metro",tram:"tram",train:"train",light_rail:"train",bus:"bus",trolleybus:"bus"},P=cellMap();let lab=null,m=null;
     const rmem=[];seg.t.forEach(x=>{if(x.type=="relation"){const t=x.tags||{};m=MODE[t.route];lab=m?[m,(t.ref||t.name||"").slice(0,40),t.colour||"",t.network||"",(t.name||"").slice(0,90)].join("|"):null;if(lab&&x.members)rmem.push([m,lab,x.members]);return}
@@ -303,7 +305,7 @@ async function fetchLayers(miss,LY,sig){
   return out}
 const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open("derive",7);r.onupgradeneeded=()=>{const d=r.result;["g","g2","cells","cells2","cells3"].forEach(x=>{if(d.objectStoreNames.contains(x))d.deleteObjectStore(x)});["cells4","cells5"].forEach(x=>{if(!d.objectStoreNames.contains(x))d.createObjectStore(x)})};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko()});
 const FRESH=2592e6,isF=c=>/^(food|wc|water|read)$/.test(c);
-function splitOld(g){return{s:{...g,pois:(g.pois||[]).filter(q=>!q.c||q.c=="cult"),tp:undefined,wp:undefined,gp:undefined},f:{pois:(g.pois||[]).filter(q=>isF(q.c))},t:{pois:(g.pois||[]).filter(q=>q.c=="stop")},a:{tp:g.tp,wp:g.wp,gp:g.gp}}}
+function splitOld(g){return{c:{pois:(g.pois||[]).filter(q=>!q.c||q.c=="cult")},s:{...g,pois:(g.pois||[]).filter(q=>!q.c||q.c=="cult"),tp:undefined,wp:undefined,gp:undefined},f:{pois:(g.pois||[]).filter(q=>isF(q.c))},t:{pois:(g.pois||[]).filter(q=>q.c=="stop")},a:{tp:g.tp,wp:g.wp,gp:g.gp}}}
 async function cellsGet(keys,LY){const got=new Map(keys.map(k=>[k,{}]));
   try{const d=await idb(),tx=d.transaction(["cells5","cells4"]),s5=tx.objectStore("cells5"),s4=tx.objectStore("cells4");
     const get=(st,k)=>new Promise(ok=>{const q=st.get(k);q.onsuccess=()=>{const r=q.result;ok(r&&Date.now()-r.t<FRESH?r.g:null)};q.onerror=()=>ok(null)});
@@ -320,53 +322,222 @@ function useGraph(gs,c,R){P=[];OID=[];adj=[];E=[];const oi=new Map(),ek=new Set(
     const a=gi(g,g.ea[j]),b=gi(g,g.eb[j]),e=E.length;E.push({a,b,len:dist(P[a],P[b]),f:g.ef[j],k,nm:g.names[g.en[j]],nz:g.nz?g.nz[j]:1,cv:g.cv?g.cv[j]:0});adj[a].push({to:b,e});adj[b].push({to:a,e})}});
   comp=new Int32Array(P.length).fill(-1);let bn=0;mainC=0;
   for(let i=0;i<P.length;i++)if(comp[i]<0){const st=[i];comp[i]=i;let n=0;while(st.length){const u=st.pop();n++;for(const x of adj[u])if(comp[x.to]<0){comp[x.to]=i;st.push(x.to)}}if(n>bn){bn=n;mainC=i}}
-  buildGrid();applyExtras(gs);
+  buildGrid();GP0=[];gs.forEach(g=>(g.pois||[]).forEach(q=>GP0.push(q)));applyExtras(XG);
   setTimeout(loadDEM,50);
   gc=c;gR=R;gv++;ready=null;failKey="";refreshSeen();refreshPois();if(FL.nature)setTimeout(loadNature,400)}
-let gLY=new Set();
-function applyExtras(gs){const pm=new Map();gs.forEach(g=>(g.pois||[]).forEach(q=>pm.set(q.id,q)));POIS=[...pm.values()];
+let gLY=new Set(),XG=[],GP0=[];
+function applyExtras(gs){const pm=new Map();GP0.forEach(q=>pm.set(q.id,q));gs.forEach(g=>(g.pois||[]).forEach(q=>pm.set(q.id,q)));POIS=[...pm.values()];
   POIS=groupStops(POIS);envCompute(gs);
   POIS.forEach(q=>{if(!q.c)q.c="cult"});POI_E=POIS.map(q=>nearEdge([q.la,q.lo],50));POI_SET=new Set(POI_E.filter((e,i)=>e>=0&&POIS[i].c=="cult"));
-  gLY=new Set(gs.LY||["s"])}
+  gLY=new Set(gs.LY||[])}
 let dlBusy=false,preAC=null,partialT=0; // partialT : heure du dernier chargement incomplet (des blocs ont échoué)
 // Le quartier est découpé en petits blocs (~2 km), téléchargés du plus proche au plus lointain, deux à la fois.
 // Chaque bloc reçu est gardé sur l'appareil tout de suite : un bloc raté n'empêche pas d'utiliser les autres.
 function chunksOf(miss,c){const B=new Map();miss.forEach(k=>{const[i,j]=k.split("_").map(Number),b=Math.floor(i/4)+"_"+Math.floor(j/4);if(!B.has(b))B.set(b,[]);B.get(b).push(k)});
   const cd=ks=>{const[i,j]=ks[0].split("_").map(Number);return dist(c,[(Math.floor(i/4)*4+2)*CD,(Math.floor(j/4)*4+2)*CD])};
   return [...B.values()].sort((a,b)=>cd(a)-cd(b))}
-// couches nécessaires selon les options choisies (wantT : panneau Filtres ouvert → on veut connaître les transports proches)
-let wantT=false;
-const needLayers=()=>["s",...(FL.read||FL.food||FL.wc||FL.water?["f"]:[]),...(FL.end!="loop"||wantT?["t"]:[]),...(FL.shade||FL.wet?["a"]:[])];
-const mergeCell=o=>({...o.s,pois:[...(o.s.pois||[]),...((o.f&&o.f.pois)||[]),...((o.t&&o.t.pois)||[])],tp:o.a&&o.a.tp,wp:o.a&&o.a.wp,gp:o.a&&o.a.gp});
-async function load(c,R,bg){const keys=cellsFor(c,R),LY=needLayers(),got=await cellsGet(keys,LY),miss=keys.filter(k=>LY.some(l=>!got.get(k)[l]));let failed=0;
-  if(miss.length){const ac=new AbortController();if(bg)preAC=ac;else if(preAC){preAC.abort();preAC=null} // la balade demandée passe avant le préchargement
-    dlBusy=true;const Q=chunksOf(miss,c),N=Q.length;let ok=0;const t0=Date.now(),onlyX=miss.every(k=>got.get(k).s),
-      txt=()=>(onlyX?"Recherche des lieux pour tes filtres… ":"Téléchargement des rues de ce quartier (une seule fois)… ")+(N>1?ok+"/"+N+" · ":"")+Math.round((Date.now()-t0)/1000)+" s";
-    if(!bg)msg(txt());const tick=bg?0:setInterval(()=>msg(txt()),1000);
+// ---------- Rues lues directement dans les tuiles de la carte (OpenFreeMap, schéma OpenMapTiles) ----------
+// Les tuiles z14 contiennent toutes les rues et chemins : on en tire le plan piéton, sans attendre les serveurs Overpass.
+const TZ=14;
+// Lecture minimale du format « vector tile » (protobuf) : seules les couches utiles sont décodées.
+function pbfTile(buf,want){const b=new Uint8Array(buf);let p=0;
+  const vr=()=>{let r=0,s=1,c;do{c=b[p++];r+=(c&127)*s;s*=128}while(c&128);return r};
+  const skip=w=>{if(w==0)vr();else if(w==1)p+=8;else if(w==2){const l=vr();p+=l}else if(w==5)p+=4};
+  const str=(e)=>{const l=e-p;const s=new TextDecoder().decode(b.subarray(p,e));p=e;return s};
+  const out={};
+  while(p<b.length){const t=vr(),f=t>>3,w=t&7;if(f==3&&w==2){const l=vr(),e=p+l;
+      // couche : on lit d'abord le nom, et on saute toute la couche si elle ne nous intéresse pas
+      const st=p;let name=null,ext=4096;const keys=[],vals=[],feats=[];
+      while(p<e){const t2=vr(),f2=t2>>3,w2=t2&7;
+        if(f2==1&&w2==2){const l2=vr();name=str(p+l2);if(!want.includes(name)){p=e;break}}
+        else if(f2==2&&w2==2){const l2=vr(),e2=p+l2;let tags=[],type=0,geom=[];
+          while(p<e2){const t3=vr(),f3=t3>>3,w3=t3&7;
+            if(f3==2&&w3==2){const l3=vr(),e3=p+l3;while(p<e3)tags.push(vr())}
+            else if(f3==3&&w3==0)type=vr();
+            else if(f3==4&&w3==2){const l3=vr(),e3=p+l3;while(p<e3)geom.push(vr())}
+            else skip(w3)}
+          feats.push({tags,type,geom})}
+        else if(f2==3&&w2==2){const l2=vr();keys.push(str(p+l2))}
+        else if(f2==4&&w2==2){const l2=vr(),e2=p+l2;let v=null;
+          while(p<e2){const t3=vr(),f3=t3>>3,w3=t3&7;
+            if(f3==1&&w3==2){const l3=vr();v=str(p+l3)}
+            else if(f3==2&&w3==5){v=new DataView(b.buffer,b.byteOffset+p,4).getFloat32(0,true);p+=4}
+            else if(f3==3&&w3==1){v=new DataView(b.buffer,b.byteOffset+p,8).getFloat64(0,true);p+=8}
+            else if(f3==4&&w3==0)v=vr();else if(f3==5&&w3==0)v=vr();
+            else if(f3==6&&w3==0){const z=vr();v=z%2?-(z+1)/2:z/2}
+            else if(f3==7&&w3==0)v=!!vr();else skip(w3)}
+          vals.push(v)}
+        else if(f2==5&&w2==0)ext=vr();
+        else skip(w2)}
+      if(name&&want.includes(name))out[name]={ext,feats:feats.map(f=>{const pr={};for(let i=0;i+1<f.tags.length;i+=2)pr[keys[f.tags[i]]]=vals[f.tags[i+1]];return{pr,type:f.type,geom:f.geom}})};
+      p=e}else skip(w)}
+  return out}
+// géométrie d'une ligne : liste de parties, chacune [x0,y0,x1,y1,…] en unités de tuile
+function pbfLines(g){const parts=[];let x=0,y=0,i=0,cur=null;
+  while(i<g.length){const c=g[i++],id=c&7,n=c>>3;
+    if(id==7){continue}
+    for(let k=0;k<n;k++){const dx=g[i++],dy=g[i++];x+=dx%2?-(dx+1)/2:dx/2;y+=dy%2?-(dy+1)/2:dy/2;
+      if(id==1){cur=[x,y];parts.push(cur)}else if(id==2&&cur)cur.push(x,y)}}
+  return parts.filter(p=>p.length>=4)}
+// classes de voies gardées (comme avant : ni autoroutes, ni voies de service, ni escaliers, ni chantiers)
+const TCL={primary:[2.5,3],secondary:[2,3],tertiary:[1.3,2],minor:[1,1],track:[.9,0],path:[.8,0]};
+const TSUB_NO=/^(steps|corridor|platform|bridleway|elevator)$/;
+function walkable(pr){const c=pr.class||"";if(!TCL[c])return null;if(TSUB_NO.test(pr.subclass||""))return null;
+  if(pr.access=="no"&&!/^(yes|designated|permissive)$/.test(pr.foot||""))return null;if(pr.foot=="no")return null;
+  const sc=pr.subclass||"";let f=TCL[c][0],nz=TCL[c][1];
+  if(c=="path"){f=sc=="pedestrian"?.7:sc=="cycleway"?.9:.8}
+  return{f,nz,path:c=="path"||c=="track",road:c!="path"&&c!="track",cv:pr.brunnel=="tunnel"&&c=="path"?1:0,br:pr.brunnel||"",ly:pr.layer||0}}
+const tMeters=lat=>40075016.7*Math.cos(lat*Math.PI/180)/((1<<TZ)*4096); // taille d'une unité de tuile en mètres (extent 4096)
+function px2ll(gx,gy,X){const n=(1<<TZ)*X;return[Math.atan(Math.sinh(Math.PI*(1-2*gy/n)))*180/Math.PI,gx/n*360-180]}
+function ll2tile(la,lo){const n=1<<TZ,x=(lo+180)/360*n,r=la*Math.PI/180,y=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n;return[x,y]}
+function tilesAround(c,R){const dla=R/110540,dlo=R/(111320*Math.cos(c[0]*.01745)),a=ll2tile(c[0]+dla,c[1]-dlo),b=ll2tile(c[0]-dla,c[1]+dlo),out=[];
+  for(let x=Math.floor(a[0]);x<=Math.floor(b[0]);x++)for(let y=Math.floor(a[1]);y<=Math.floor(b[1]);y++)out.push([x,y]);return out}
+// Construit le plan piéton à partir des tuiles décodées : [{x,y,tile}] → enregistrement au format habituel (compact)
+function graphFromTiles(list){
+  const V=new Map(),vx=[],vy=[],segs=[],segKey=new Set(),attrs=[],aKey=new Map(),X0=list.length?list[0].tile.transportation?list[0].tile.transportation.ext:4096:4096;
+  const X=X0,K=67108864;
+  const vid=(gx,gy)=>{const k=gx*K+gy;let i=V.get(k);if(i===undefined){i=vx.length;V.set(k,i);vx.push(gx);vy.push(gy)}return i};
+  // points sur un bord de tuile : légère tolérance, car chaque tuile coupe la même ligne de son côté
+  const B=new Map();
+  const bid=(ax,bc,t)=>{const r=Math.round(t);for(const d of [0,1,-1,2,-2]){const k=ax+bc+":"+(r+d),i=B.get(k);if(i!==undefined)return i}
+    const i=ax=="x"?vid(bc,r):vid(r,bc);B.set(ax+bc+":"+r,i);return i};
+  const attrOf=a=>{const k=[a.f,a.nz,a.path?1:0,a.cv,a.br,a.ly].join("|");let i=aKey.get(k);if(i===undefined){i=attrs.length;aKey.set(k,i);attrs.push(a)}return i};
+  let FI=0;const addSeg=(i,j,ai)=>{if(i==j)return;const k=i<j?i+"-"+j:j+"-"+i;if(segKey.has(k))return;segKey.add(k);segs.push([i,j,ai,FI])};
+  const names=[]; // segments de noms : [gx1,gy1,gx2,gy2,nom]
+  list.forEach(({x,y,tile})=>{const T=tile.transportation;if(!T)return;const ox=x*X,oy=y*X;
+    T.feats.forEach(ft=>{if(ft.type!=2)return;const a=walkable(ft.pr);if(!a)return;const ai=attrOf(a);
+      pbfLines(ft.geom).forEach(pt=>{FI++;let prev=null; // prev = [id, x, y, inside]
+        for(let n=0;n<pt.length;n+=2){const px=pt[n],py=pt[n+1],ins=px>=0&&px<=X&&py>=0&&py<=X;
+          if(prev){let x1=prev[1],y1=prev[2],x2=px,y2=py;
+            // découpe du segment au cadre exact de la tuile (Liang-Barsky)
+            let t0=0,t1=1;const dx=x2-x1,dy=y2-y1,P=[-dx,dx,-dy,dy],Q=[x1,X-x1,y1,X-y1];let ok=true,e0=-1,e1=-1;
+            for(let s=0;s<4;s++){if(P[s]==0){if(Q[s]<0){ok=false;break}}else{const r=Q[s]/P[s];if(P[s]<0){if(r>t1){ok=false;break}if(r>t0){t0=r;e0=s}}else{if(r<t0){ok=false;break}if(r<t1){t1=r;e1=s}}}}
+            if(ok&&t1>t0){const end=(t,e)=>{const qx=x1+t*dx,qy=y1+t*dy;if(e<0)return vid(ox+Math.round(qx),oy+Math.round(qy));
+                return e<2?bid("x",ox+(e==0?0:X),oy+qy):bid("y",oy+(e==2?0:X),ox+qx)};
+              addSeg(end(t0,t0>0?e0:-1),end(t1,t1<1?e1:-1),ai)}}
+          prev=[0,px,py,ins]}})})});
+  list.forEach(({x,y,tile})=>{const T=tile.transportation_name;if(!T)return;const ox=x*X,oy=y*X;
+    T.feats.forEach(ft=>{const nm=ft.pr["name:fr"]||ft.pr.name||ft.pr["name:latin"];if(ft.type!=2||!nm)return;
+      pbfLines(ft.geom).forEach(pt=>{for(let n=2;n<pt.length;n+=2)names.push([ox+pt[n-2],oy+pt[n-1],ox+pt[n],oy+pt[n+1],nm])})})});
+  // jonctions : les tuiles simplifient parfois les lignes et effacent le point de croisement de deux rues → on les retrouve
+  const C=48,H=new Map(),hk=(a,b)=>a+","+b;
+  const hAdd=si=>{const[s0,s1]=segs[si],ax=vx[s0],ay=vy[s0],bx=vx[s1],by=vy[s1];
+    for(let i=Math.floor(Math.min(ax,bx)/C);i<=Math.floor(Math.max(ax,bx)/C);i++)for(let j=Math.floor(Math.min(ay,by)/C);j<=Math.floor(Math.max(ay,by)/C);j++){const k=hk(i,j);let L=H.get(k);if(!L){L=[];H.set(k,L)}L.push(si)}};
+  segs.forEach((s,i)=>hAdd(i));
+  const deg=new Int32Array(vx.length+segs.length*2);segs.forEach(([a,b])=>{deg[a]++;deg[b]++});
+  const splits=new Map(); // segment → points à insérer [t, id]
+  const addSplit=(si,t,id)=>{if(t<=1e-6||t>=1-1e-6)return;let L=splits.get(si);if(!L){L=[];splits.set(si,L)}if(!L.some(q=>q[1]==id))L.push([t,id])};
+  const sameLevel=(a,b)=>{const A=attrs[segs[a][2]],Bb=attrs[segs[b][2]];return(!A.br&&!Bb.br)||(A.br==Bb.br&&A.ly==Bb.ly&&A.br!="bridge"&&A.br!="tunnel")};
+  H.forEach(L=>{for(let p=0;p<L.length;p++)for(let q=p+1;q<L.length;q++){const a=L[p],b=L[q]; // une même paire peut être vue deux fois : sans effet (points dédoublonnés)
+    const[a0,a1]=segs[a],[b0,b1]=segs[b];if(a0==b0||a0==b1||a1==b0||a1==b1)continue;if(!sameLevel(a,b))continue;
+    const x1=vx[a0],y1=vy[a0],x2=vx[a1],y2=vy[a1],x3=vx[b0],y3=vy[b0],x4=vx[b1],y4=vy[b1];
+    // extrémité posée sur l'autre segment (jonction en T)
+    const onSeg=(px,py,sx,sy,ex,ey)=>{const dx=ex-sx,dy=ey-sy,L2=dx*dx+dy*dy;if(!L2)return -1;const t=((px-sx)*dx+(py-sy)*dy)/L2;if(t<=0||t>=1)return -1;const qx=sx+t*dx-px,qy=sy+t*dy-py;return qx*qx+qy*qy<=12.25?t:-1};
+    let t;
+    if(deg[a0]<=2&&(t=onSeg(x1,y1,x3,y3,x4,y4))>0)addSplit(b,t,a0);
+    if(deg[a1]<=2&&(t=onSeg(x2,y2,x3,y3,x4,y4))>0)addSplit(b,t,a1);
+    if(deg[b0]<=2&&(t=onSeg(x3,y3,x1,y1,x2,y2))>0)addSplit(a,t,b0);
+    if(deg[b1]<=2&&(t=onSeg(x4,y4,x1,y1,x2,y2))>0)addSplit(a,t,b1);
+    // croisement franc au même niveau (aucun des deux n'est un pont ou un tunnel)
+    const d=(x2-x1)*(y4-y3)-(y2-y1)*(x4-x3);if(!d)continue;
+    const ta=((x3-x1)*(y4-y3)-(y3-y1)*(x4-x3))/d,tb=((x3-x1)*(y2-y1)-(y3-y1)*(x2-x1))/d;
+    if(ta>.02&&ta<.98&&tb>.02&&tb<.98){const id=vid(Math.round(x1+ta*(x2-x1)),Math.round(y1+ta*(y2-y1)));addSplit(a,ta,id);addSplit(b,tb,id)}}});
+  const segs2=[];segs.forEach((s,i)=>{const L=splits.get(i);if(!L){segs2.push(s);return}L.sort((p,q)=>p[0]-q[0]);let prev=s[0];L.forEach(([t,id])=>{if(id!=prev)segs2.push([prev,id,s[2],s[3]]);prev=id});if(prev!=s[1])segs2.push([prev,s[1],s[2],s[3]])});
+  // noms : pour chaque tronçon, le nom de rue le plus proche et bien aligné
+  const NH=new Map(),NC=64;names.forEach((n,i)=>{for(let a=Math.floor(Math.min(n[0],n[2])/NC);a<=Math.floor(Math.max(n[0],n[2])/NC);a++)for(let b=Math.floor(Math.min(n[1],n[3])/NC);b<=Math.floor(Math.max(n[1],n[3])/NC);b++){const k=a+","+b;let L=NH.get(k);if(!L){L=[];NH.set(k,L)}L.push(i)}});
+  const lat0=list.length?px2ll(list[0].x*X,list[0].y*X,X)[0]:45,um=tMeters(lat0)*(4096/X),maxD=(9/um)**2;
+  const nameOf=(a,b,own)=>{const mx=(vx[a]+vx[b])/2,my=(vy[a]+vy[b])/2,ex=vx[b]-vx[a],ey=vy[b]-vy[a],el=Math.hypot(ex,ey)||1;let best=null,bd=maxD;
+    for(let i=Math.floor(mx/NC)-1;i<=Math.floor(mx/NC)+1;i++)for(let j=Math.floor(my/NC)-1;j<=Math.floor(my/NC)+1;j++){const L=NH.get(i+","+j);if(!L)continue;
+      for(const k of L){const n=names[k],dx=n[2]-n[0],dy=n[3]-n[1],L2=dx*dx+dy*dy;if(!L2)continue;let t=((mx-n[0])*dx+(my-n[1])*dy)/L2;t=Math.max(0,Math.min(1,t));
+        const qx=n[0]+t*dx-mx,qy=n[1]+t*dy-my,d2=qx*qx+qy*qy;if(d2>=bd)continue;const cos=Math.abs(ex*dx+ey*dy)/(el*Math.sqrt(L2));if(cos<.85&&el*um>6)continue;bd=d2;best=n[4]}}
+    if(own&&best&&Math.sqrt(bd)*um>3)return ""; // un chemin ne prend que son propre nom (pas celui de la rue d'à côté)
+    return best||""};
+  // trottoirs dessinés à part (chemin sans nom collé le long d'une rue, parallèle) : on les retire, comme avant
+  const roadH=new Map();segs2.forEach((s,i)=>{if(!attrs[s[2]].road)return;const k=Math.floor((vx[s[0]]+vx[s[1]])/2/NC)+","+Math.floor((vy[s[0]]+vy[s[1]])/2/NC);let L=roadH.get(k);if(!L){L=[];roadH.set(k,L)}L.push(i)});
+  const swD=(11/um)**2,LG=new Map();segs2.forEach((s,i)=>{const l=Math.hypot(vx[s[1]]-vx[s[0]],vy[s[1]]-vy[s[0]]),c=LG.get(s[3]);if(!c||l>c[1])LG.set(s[3],[i,l])});
+  const FN=new Map();LG.forEach(([i],fi)=>{const s=segs2[i];FN.set(fi,nameOf(s[0],s[1],attrs[s[2]].path))});const nm=segs2.map(s=>FN.get(s[3])||"");
+  const isSidewalk=i=>{const s=segs2[i],A=attrs[s[2]];if(!A.path||nm[i]||A.cv)return false;const a=s[0],b=s[1],mx=(vx[a]+vx[b])/2,my=(vy[a]+vy[b])/2,ex=vx[b]-vx[a],ey=vy[b]-vy[a],el=Math.hypot(ex,ey)||1;
+    for(let I=Math.floor(mx/NC)-1;I<=Math.floor(mx/NC)+1;I++)for(let J=Math.floor(my/NC)-1;J<=Math.floor(my/NC)+1;J++){const L=roadH.get(I+","+J);if(!L)continue;
+      for(const k of L){const r=segs2[k],x1=vx[r[0]],y1=vy[r[0]],dx=vx[r[1]]-x1,dy=vy[r[1]]-y1,L2=dx*dx+dy*dy;if(!L2)continue;let t=((mx-x1)*dx+(my-y1)*dy)/L2;if(t<-.1||t>1.1)continue;t=Math.max(0,Math.min(1,t));
+        const qx=x1+t*dx-mx,qy=y1+t*dy-my;if(qx*qx+qy*qy>swD)continue;if(Math.abs(ex*dx+ey*dy)/(el*Math.sqrt(L2))>.94)return true}}return false};
+  let keep=segs2.map((s,i)=>!isSidewalk(i));
+  // petits bouts de chemin sans nom laissés en impasse (passages piétons entre trottoirs retirés)
+  for(let pass=0;pass<3;pass++){const dg=new Int32Array(vx.length);segs2.forEach((s,i)=>{if(keep[i]){dg[s[0]]++;dg[s[1]]++}});
+    segs2.forEach((s,i)=>{if(!keep[i])return;const A=attrs[s[2]];if(!A.path||nm[i])return;if((dg[s[0]]==1||dg[s[1]]==1)&&Math.hypot(vx[s[1]]-vx[s[0]],vy[s[1]]-vy[s[0]])*um<25)keep[i]=false})}
+  // enregistrement compact identique à celui des données Overpass (identifiant d'un point = sa position exacte)
+  const used=new Map(),lat=[],lon=[],oid=[],ea=[],eb=[],ef=[],en=[],enz=[],ecv=[],nms=[""],ni=new Map([["",0]]);
+  const gi=v=>{let i=used.get(v);if(i===undefined){i=oid.length;used.set(v,i);const ll=px2ll(vx[v],vy[v],X);lat.push(ll[0]);lon.push(ll[1]);oid.push(vx[v]*K+vy[v]+1e15)}return i};
+  segs2.forEach((s,i)=>{if(!keep[i])return;const A=attrs[s[2]],n=nm[i];let k=ni.get(n);if(k===undefined){k=nms.length;nms.push(n);ni.set(n,k)}
+    ea.push(gi(s[0]));eb.push(gi(s[1]));ef.push(A.f);en.push(k);enz.push(A.nz);ecv.push(A.cv)});
+  return{lat:Float64Array.from(lat),lon:Float64Array.from(lon),oid:Float64Array.from(oid),ea:Int32Array.from(ea),eb:Int32Array.from(eb),ef:Float32Array.from(ef),en:Int32Array.from(en),nz:Uint8Array.from(enz),cv:Uint8Array.from(ecv),names:nms,pois:[]}}
+
+// adresse des tuiles (la même que celle de la carte affichée : le navigateur les a souvent déjà)
+let TPL=null,TFAIL=0;const TC=new Map();
+async function tileTpl(){if(TPL)return TPL;const c=LS("sway-tpl");if(c&&Date.now()-c.t<864e5){TPL=c.u;return TPL}
+  const j=await (await fetch("https://tiles.openfreemap.org/planet")).json();TPL=j.tiles[0];LS("sway-tpl",{u:TPL,t:Date.now()});return TPL}
+async function getTile(x,y,sig){const k=x+"_"+y;if(TC.has(k))return TC.get(k);const u=(await tileTpl()).replace("{z}",TZ).replace("{x}",x).replace("{y}",y);
+  let r;for(let i=0;i<2;i++){try{r=await fetch(u,{signal:sig});if(r.ok)break}catch(e){if(sig&&sig.aborted)throw "abort"}}if(!r||!r.ok)throw "tile";
+  const t=pbfTile(await r.arrayBuffer(),["transportation","transportation_name"]);TC.set(k,t);if(TC.size>60)TC.delete(TC.keys().next().value);return t}
+async function tilesGraph(c,R,sig){const L=tilesAround(c,R),out=[];let i=0;
+  const w=async()=>{while(i<L.length){const[x,y]=L[i++];out.push({x,y,tile:await getTile(x,y,sig)})}};
+  await Promise.all([w(),w(),w(),w(),w(),w()]);const g=graphFromTiles(out);if(g.ea.length<20)throw "empty";return g}
+// couches du catalogue : c = lieux culturels, f = restaurants/toilettes/eau/parcs, t = arrêts et lignes, a = arbres/verdure/eau (seulement si ombre ou bord de l'eau)
+const catLayers=()=>["c","f","t",...(FL.shade||FL.wet?["a"]:[])];
+// couches indispensables AVANT de proposer, selon les filtres choisis (sinon la balade part tout de suite)
+const needLayers=()=>[...(FL.read||FL.food||FL.wc||FL.water?["f"]:[]),...(FL.end!="loop"?["t"]:[]),...(FL.shade||FL.wet?["a"]:[])];
+// téléchargement de couches OSM par blocs (catalogue, ou rues en secours)
+async function fetchCells(c,R,LY,bg,label){const lab=()=>typeof label=="function"?label():label;const keys=cellsFor(c,R),got=await cellsGet(keys,LY),miss=keys.filter(k=>LY.some(l=>!got.get(k)[l]));let failed=0;
+  if(miss.length){const ac=new AbortController();if(bg)preAC=ac;else if(preAC){preAC.abort();preAC=null}
+    dlBusy=true;const Q=chunksOf(miss,c),N=Q.length;let ok=0;const t0=Date.now(),txt=()=>lab()+(N>1?ok+"/"+N+" · ":"")+Math.round((Date.now()-t0)/1000)+" s";
+    const show=()=>{if(lab()&&!bg)msg(txt())};show();const tick=setInterval(show,1000);
     const worker=async()=>{while(Q.length&&!ac.signal.aborted){const ch=Q.shift(),ly=LY.filter(l=>ch.some(k=>!got.get(k)[l]));
-      try{const m=await fetchLayers(ch,ly,ac.signal);m.forEach((g,kl)=>{const[k,l]=kl.split("|");got.get(k)[l]=g});cellsPut(m);ok++}catch(e){if(!ac.signal.aborted){failed++;if(!ok)ac.abort()}}}}; // aucun serveur ne répond : inutile d’insister sur les autres blocs
+      try{const m=await fetchLayers(ch,ly,ac.signal);m.forEach((g,kl)=>{const[k,l]=kl.split("|");got.get(k)[l]=g});cellsPut(m);ok++}catch(e){if(!ac.signal.aborted){failed++;if(!ok)ac.abort()}}}};
     try{await Promise.all([worker(),worker()])}finally{clearInterval(tick);dlBusy=false;if(preAC==ac)preAC=null}}
-  if(bg)return;if(miss.length&&/^(Téléchargement|Recherche des lieux)/.test($("msg").textContent))msg("C’est prêt : propose une balade.");
-  // assez de rues autour du départ ? on continue même si un bloc éloigné a échoué
-  const core=new Set(cellsFor(c,Math.min(R,700)));if(keys.some(k=>core.has(k)&&!got.get(k).s))throw "net";
-  const have=keys.map(k=>got.get(k)).filter(o=>o.s).map(mergeCell);have.LY=LY.filter(l=>keys.every(k=>!got.get(k).s||got.get(k)[l]));
-  // mêmes rues qu'avant (seuls des lieux ont été ajoutés) : on ne reconstruit pas le plan, la balade affichée reste valable
-  if(gc&&gc[0]==c[0]&&gc[1]==c[1]&&gR==R&&E.length){applyExtras(have);ready=null;failKey="";refreshPois()}else useGraph(have,c,R);
-  partialT=failed?Date.now():0;if(failed)setTimeout(()=>{if(!walking)toast("Une partie du quartier n’a pas pu être chargée : les balades restent possibles, un peu plus courtes. Réessaie plus tard pour tout avoir.")},600)}
+  return{keys,got,failed,miss:miss.length}}
+let xc=null,xR=0,xP=null,xWait=false,GSRC="";
+async function loadGraph(c,R){
+  if(TFAIL<3){const t0=Date.now(),tk=setInterval(()=>msg("Chargement du plan…"),400);
+    try{const g=await tilesGraph(c,R);TFAIL=0;useGraph([g],c,R);GSRC="tiles";setTimeout(aliasOld,300);if(/^Chargement du plan/.test($("msg").textContent))msg("C’est prêt : propose une balade.");return}
+    catch(e){TFAIL++}finally{clearInterval(tk)}}
+  // secours : rues demandées à OpenStreetMap, comme avant
+  const r=await fetchCells(c,R,["s"],false,"Téléchargement des rues de ce quartier (une seule fois)… ");
+  const core=new Set(cellsFor(c,Math.min(R,700)));if(r.keys.some(k=>core.has(k)&&!r.got.get(k).s))throw "net";
+  useGraph(r.keys.map(k=>r.got.get(k).s).filter(Boolean),c,R);GSRC="osm";partialT=r.failed?Date.now():0}
+// catalogue : en arrière-plan ; on ne l'attend que si un filtre choisi en a besoin
+async function loadExtras(c,R){const LY=catLayers();
+  const r=await fetchCells(c,R,LY,false,()=>xWait?"Recherche des lieux pour tes filtres… ":"");
+  const recs=r.keys.map(k=>{const o=r.got.get(k);return{pois:[...((o.c&&o.c.pois)||[]),...((o.f&&o.f.pois)||[]),...((o.t&&o.t.pois)||[])],tp:o.a&&o.a.tp,wp:o.a&&o.a.wp,gp:o.a&&o.a.gp}});
+  recs.LY=LY.filter(l=>r.keys.every(k=>r.got.get(k)[l]));XG=recs;xc=c;xR=R;applyExtras(XG);ready=null;failKey="";refreshPois();
+  if(r.failed){partialT=Date.now();setTimeout(()=>{if(!walking)toast("Une partie des lieux du quartier n’a pas pu être chargée. Réessaie plus tard pour tout avoir.")},600)}
+  if(fOpen())filterPanel();if(!walking)soon()}
 // rayon utile : une boucle de L mètres s'éloigne d'environ 0,25 L du départ
 // longueur visée : soit une durée (à l'allure choisie), soit une distance
 const targetLen=()=>{const v=$("dur").value;return v[0]=="k"?+v.slice(1)*1000:+$("pace").value*+v/60*1000};
 const needR=()=>Math.max(500,Math.min(2600,targetLen()*.28+150));
-// retry : quartier incomplet → on retente seulement les blocs manquants (les autres sont déjà sur l'appareil), au plus toutes les 20 s
-function ensure(retry){const R=needR(),lyOK=needLayers().every(l=>gLY.has(l));
-  if(gc&&dist(gc,pos)+R<=gR&&lyOK&&!(retry&&partialT&&Date.now()-partialT>20000))return Promise.resolve(false);
-  if(walking)return Promise.resolve(false); // jamais de rechargement pendant une balade
-  // zone déjà couverte, seules des couches manquent : on complète la même zone
-  const same=gc&&dist(gc,pos)+R<=gR&&!(retry&&partialT);
-  if(!loading)loading=(same?load(gc,gR):load(pos.slice(),R+250)).finally(()=>loading=null);return loading.then(()=>true)}
-// En tâche de fond : télécharge les cases voisines pour que les prochaines balades soient instantanées
-let pre=false;function prefetch(){if(pre||dlBusy||!pos)return;pre=true;load(pos.slice(),needR()*1.6+300,true).catch(()=>{}).finally(()=>pre=false)}
-
+// retry : catalogue incomplet → on retente les blocs manquants (les autres sont déjà sur l'appareil), au plus toutes les 20 s
+async function ensureAsync(retry){if(walking)return false;const R=needR();let ch=false;
+  if(!(gc&&dist(gc,pos)+R<=gR)){await loadGraph(pos.slice(),R+250);ch=true}
+  const rt=retry&&partialT&&Date.now()-partialT>20000;
+  if((!(xc&&dist(xc,pos)+R<=xR&&catLayers().every(l=>gLY.has(l)))||rt)&&!xP){if(rt)partialT=0;xP=loadExtras(gc,gR).catch(()=>{}).finally(()=>{xP=null;xWait=false})}
+  if(needLayers().some(l=>!gLY.has(l))&&xP){xWait=true;await xP;ch=true;if(needLayers().some(l=>!gLY.has(l)))throw "net"}
+  return ch}
+function ensure(retry){if(!loading)loading=ensureAsync(retry).finally(()=>loading=null);return loading}
+// En tâche de fond : prépare les tuiles et le catalogue autour, pour que les prochaines balades soient instantanées
+let pre=false;function prefetch(){if(pre||dlBusy||!pos||walking)return;pre=true;const c=pos.slice(),R=needR()*1.6+300;
+  Promise.all(tilesAround(c,R).slice(0,30).map(([x,y])=>getTile(x,y).catch(()=>{}))).then(()=>fetchCells(c,R,catLayers(),true,"")).catch(()=>{}).finally(()=>pre=false)}
+// Historique d'avant (rues identifiées par OpenStreetMap) : on retrouve les mêmes rues dans le nouveau plan
+async function aliasOld(){if(GSRC!="tiles"||!E.length)return;const old=new Set();store.walks.forEach(w=>w.k.forEach(k=>{if(+k.split("-")[0]<1e15)old.add(k)}));if(!old.size)return;
+  const g0=gv,keys=cellsFor(gc,Math.min(gR,1500));let got=await cellsGet(keys,["s"]);
+  if(keys.some(k=>!got.get(k).s)){await new Promise(r=>setTimeout(r,4000));if(g0!=gv||walking)return;try{got=(await fetchCells(gc,Math.min(gR,1500),["s"],true,"")).got}catch(e){}}
+  if(g0!=gv)return;const S=[],GH=new Map(),C=.0004;
+  keys.forEach(k=>{const g=got.get(k).s;if(!g)return;for(let j=0;j<g.ea.length;j++){const A=g.oid[g.ea[j]],B=g.oid[g.eb[j]],kk=A<B?A+"-"+B:B+"-"+A;if(!old.has(kk))continue;
+    const a=[g.lat[g.ea[j]],g.lon[g.ea[j]]],b=[g.lat[g.eb[j]],g.lon[g.eb[j]]],i=S.length;S.push([a,b,kk]);
+    for(let x=Math.floor(Math.min(a[0],b[0])/C);x<=Math.floor(Math.max(a[0],b[0])/C);x++)for(let y=Math.floor(Math.min(a[1],b[1])/C);y<=Math.floor(Math.max(a[1],b[1])/C);y++){const h=x+","+y;let L=GH.get(h);if(!L){L=[];GH.set(h,L)}L.push(i)}}});
+  if(!S.length)return;let n=0;
+  E.forEach(e=>{if(seen.has(e.k))return;const A=P[e.a],B=P[e.b],m=[(A[0]+B[0])/2,(A[1]+B[1])/2],L=GH.get(Math.floor(m[0]/C)+","+Math.floor(m[1]/C));if(!L)return;
+    for(const i of L){const[a,b,kk]=S[i],d=pj(m,a,b)[0];if(d>5)continue;const v1=[B[0]-A[0],(B[1]-A[1])*kx],v2=[b[0]-a[0],(b[1]-a[1])*kx],cs=Math.abs(v1[0]*v2[0]+v1[1]*v2[1])/(Math.hypot(...v1)*Math.hypot(...v2)||1);
+      if(cs<.9&&e.len>3)continue;let l=ALIAS.get(kk);if(!l){l=[];ALIAS.set(kk,l)}l.push(e.k);seen.add(e.k);n++;break}});
+  if(n){sv++;ready=null;failKey="";refreshSeen();if(!walking)soon()}}
 // ---------- Routage (A*) ----------
 const HMIN=.69,hp=[];
 const hpush=x=>{hp.push(x);let i=hp.length-1;while(i>0){const p=(i-1)>>1;if(hp[p][0]<=hp[i][0])break;[hp[p],hp[i]]=[hp[i],hp[p]];i=p}};
@@ -424,7 +595,7 @@ let ready=null,prepBusy=false,failKey="",prepT=0;
 const okReady=r=>r&&r.gv==gv&&r.fk==fKey()&&r.dur==$("dur").value&&r.pace==$("pace").value&&r.sv==sv&&pos&&dist(pos,P[r.c.ns[0]])<80;
 let prepP=null;
 function prepare(){if(prepBusy||walking||!pos||!E.length||okReady(ready))return prepP;
-  if(!needLayers().every(l=>gLY.has(l))){ensure().then(r=>{if(r)soon()}).catch(()=>{});return null} // lieux des filtres pas encore chargés : on les charge d’abord
+  if(!needLayers().every(l=>gLY.has(l))){if(!loading)ensure().then(r=>{if(r)soon()}).catch(()=>{});return null} // lieux des filtres pas encore chargés : on les charge d’abord
   const key=[gv,$("dur").value,$("pace").value,sv,fKey(),nearNode(pos)].join("|");if(key==failKey)return null;
   prepBusy=true;const tag={gv,dur:$("dur").value,pace:$("pace").value,sv,fk:fKey()};
   prepP=(async()=>{try{const c=await generate(true);if(c&&tag.gv==gv)ready={...tag,c};else if(!c)failKey=key}catch(e){}
@@ -608,7 +779,7 @@ $("gen").onclick=async()=>{if(!pos){msg("Position inconnue : touche la carte.");
     if(okReady(ready)){const c=ready.c;ready=null;show(c)}
     else{const c=await generate();c?show(c):msg("Aucune boucle trouvée ici. Essaie un autre point de départ.")}
     soon()}
-  catch(e){msg("Les serveurs de cartes ne répondent pas pour l’instant. Réessaie dans un instant.")}
+  catch(e){msg(E.length&&needLayers().some(l=>!gLY.has(l))?"Les lieux et stations de tes filtres ne répondent pas pour l’instant. Réessaie dans un instant, ou retire ces filtres pour une balade tout de suite.":"Les serveurs de cartes ne répondent pas pour l’instant. Réessaie dans un instant.")}
   $("gen").disabled=false};
 $("dur").onchange=$("pace").onchange=()=>{ready=null;failKey="";if(pos)ensure().then(()=>prepare()).catch(()=>{})};
 $("go").onclick=()=>{if(!walking){if(waitStart){waitStart=false;$("go").textContent="Démarrer";msg("Attente annulée. Démarre quand tu veux.");return}
@@ -616,7 +787,7 @@ $("go").onclick=()=>{if(!walking){if(waitStart){waitStart=false;$("go").textCont
     startWalk();return}
   if(confirm("Abandonner la balade ? Les rues de cette balade ne seront pas enregistrées dans ton historique."))finish(false)};
 $("ov").onclick=overview;$("rep").onclick=reportForm;$("mRep").onclick=reportForm;$("rc").onclick=startCam;
-$("reset").onclick=()=>{if(walking||!confirm("Effacer tout l’historique des rues parcourues ?"))return;ready=null;failKey="";store={resetAt:Date.now(),walks:[],favs:store.favs,notes:store.notes,obs:store.obs};saveStore(true);closeMenu();recompute();sv++;refreshSeen();show(null);sync();msg("Historique effacé.");soon()};
+$("reset").onclick=()=>{if(walking||!confirm("Effacer tout l’historique des rues parcourues ?"))return;ready=null;ALIAS=new Map();failKey="";store={resetAt:Date.now(),walks:[],favs:store.favs,notes:store.notes,obs:store.obs};saveStore(true);closeMenu();recompute();sv++;refreshSeen();show(null);sync();msg("Historique effacé.");soon()};
 // Ancien guidage vocal retiré : on libère la place des voix téléchargées et les réglages
 try{indexedDB.deleteDatabase("sway-voices")}catch(e){}["sway-voice","sway-voice-last","sway-nv-f","sway-nv-m","sway-nv-use"].forEach(k=>LS(k,null));
 
@@ -732,7 +903,7 @@ function filterPanel(){const tg=(k,ic,t,sub)=>'<button class="opt'+(FL[k]?" on":
     (sm=="addr"?'<form class="sbox" id="sForm"><input id="sQ" type="search" enterkeyhint="search" placeholder="Adresse, lieu, gare…" autocomplete="off" value="'+esc(sQ)+'"><button class="p" type="submit">Rechercher</button></form><div class="sres" id="sRes"></div>':"")+
     (sm=="map"&&!startPt?'<p class="empty" style="margin:-2px 0 10px">Touche « Sur la carte » puis le point de départ voulu.</p>':"")+
     '<h3>🏁 Fin de la balade</h3>'+seg("end",[["loop","🔁 Retour au départ"],...modes.map(m=>[m,mlab(m)]),...(FL.end!="loop"&&!modes.includes(FL.end)?[[FL.end,mlab(FL.end)]]:[])])+
-    (FL.end!="loop"?(loading?'<p class="empty" style="margin:-4px 0 8px">⏳ Recherche des stations et des lignes…</p>':"")+'<div class="lpick"><button class="lrow'+(FL.line?"":" on")+'" data-l=""><span class="lany">'+MODEL[FL.end][0]+'</span><span>N’importe quelle ligne de '+MODEL[FL.end][1].toLowerCase()+'</span></button>'+
+    (FL.end!="loop"?(xP&&!gLY.has("t")?'<p class="empty" style="margin:-4px 0 8px">⏳ Recherche des stations et des lignes…</p>':"")+'<div class="lpick"><button class="lrow'+(FL.line?"":" on")+'" data-l=""><span class="lany">'+MODEL[FL.end][0]+'</span><span>N’importe quelle ligne de '+MODEL[FL.end][1].toLowerCase()+'</span></button>'+
       lines.map(l=>'<button class="lrow'+(FL.line==l.ref?" on":"")+'" data-l="'+esc(l.ref)+'">'+badge(l)+'<span>'+esc(l.name&&l.name!=l.ref?l.name.replace(/^.*?:\s*/,"").slice(0,70):MODEL[l.m][1]+" "+l.ref)+'</span></button>').join("")+'</div>'
       :'<p class="empty" style="margin:-4px 0 10px">Ou termine ta balade à une station : '+(modes.length?"seuls les transports présents autour de toi sont proposés.":(gLY.has("t")?"aucun arrêt de transport trouvé autour de toi pour l’instant.":"⏳ recherche des arrêts autour de toi…"))+'</p>')+
     '<h3>☕ Pauses sur le chemin</h3>'+
@@ -774,7 +945,7 @@ async function geoSearch(q){q=(q||"").trim();sQ=q;if(q.length<3||sBusy)return;sB
 const fOpen=()=>$("panel").style.display=="block"&&$("pTitle").textContent.includes("Filtres");
 function saveF(){LS("sway-filters",FL);ready=null;failKey="";setChips();refreshPois();soon();if(FL.nature)loadNature()
   if(pos&&!walking&&!needLayers().every(l=>gLY.has(l))){const go=()=>ensure().then(r=>{if(r){soon();if(fOpen())filterPanel()}}).catch(()=>{});if(loading)loading.catch(()=>{}).finally(go);else go()}}
-$("flt").onclick=()=>{wantT=true;filterPanel();if(walking||!pos)return;const rt=!!partialT,go=()=>ensure(rt).then(r=>{if(!r)return;if(rt)show(null);soon();if(fOpen())filterPanel()}).catch(()=>{});if(loading)loading.catch(()=>{}).finally(go);else go()};setChips();
+$("flt").onclick=()=>{filterPanel();if(walking||!pos)return;const rt=!!partialT,go=()=>ensure(rt).then(r=>{if(!r)return;if(rt)show(null);soon();if(fOpen())filterPanel()}).catch(()=>{});if(loading)loading.catch(()=>{}).finally(go);else go()};setChips();
 
 // ---------- Lieux culturels : fiche, favoris, commentaires ----------
 const KIND={museum:["🏛","Musée"],gallery:["🖼","Galerie d’art"],attraction:["⭐","Lieu à voir"],artwork:["🗿","Œuvre d’art"],viewpoint:["👁","Point de vue"],
