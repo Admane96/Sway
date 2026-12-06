@@ -766,8 +766,12 @@ function routeDetail(){if(!cur)return;const c=cur,es=c.es,cum=c.cum,v=+$("pace")
   const COL={stop:"#ff6a13",cult:"#e0457b",nat:"#9bc53d"},rows=[];
   const start=startPt?startPt.label.split(",")[0]:((($("street").firstChild&&$("street").firstChild.textContent)||"").trim()||"Ta position");
   rows.push({d:-1,h:'<div class="tr big"><span class="tm">'+hh(0)+'</span><span class="dot" style="border-color:#2e7d32"></span><div class="nm">'+(startPt?"🚩 ":"📍 ")+esc(start)+'</div><div class="sub">Départ'+(startPt?" (drapeau vert)":"")+'</div></div>'});
-  seg.forEach(g=>{const L=g.d1-g.d0;if(L<1)return;const r=k=>g[k]/L,amb=[FL.wet&&r("wt")>.5?"💧":"",FL.shade&&r("sh")>.5?"🌳":"",FL.calm&&r("cl")>.7?"🔇":""].filter(Boolean).join("");
-    rows.push({d:g.d0,h:'<div class="tr st"><span class="ic">🚶</span><div class="nm">'+esc(g.nm||(r("pd")>.5?"Chemin piéton":"Rue sans nom"))+(amb?'<span class="amb">'+amb+'</span>':'')+'</div><div class="sub">'+dm(L)+' · '+mn(L)+'</div></div>'})});
+  // entre deux étapes : une seule ligne « à pied », avec la distance, le temps et les 2 ou 3 rues principales (les plus longues, nommées)
+  const stops_=[0,...P2.map(p=>p.d),c.total];
+  for(let k=0;k+1<stops_.length;k++){const a=stops_[k],b=stops_[k+1],L=b-a;if(L<30)continue;const by=new Map();let wt=0,sh=0,cl=0;
+    seg.forEach(g=>{const o=Math.min(b,g.d1)-Math.max(a,g.d0);if(o<=0)return;const r=o/(g.d1-g.d0);if(g.nm)by.set(g.nm,(by.get(g.nm)||0)+o);wt+=g.wt*r;sh+=g.sh*r;cl+=g.cl*r});
+    const main=[...by.entries()].sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]),amb=[FL.wet&&wt/L>.5?"💧":"",FL.shade&&sh/L>.5?"🌳":"",FL.calm&&cl/L>.7?"🔇":""].filter(Boolean).join(" ");
+    rows.push({d:a+.02,h:'<div class="tr st"><span class="ic">🚶</span><div class="nm">À pied · '+mn(L)+' ('+dm(L)+')'+(amb?'<span class="amb">'+amb+'</span>':'')+'</div>'+(main.length?'<div class="sub">par '+main.map(esc).join(", ")+'</div>':'')+'</div>'})}
   P2.forEach((p,i)=>{const q=p.q,[ic,lb]=kindOf(q.k);let sub=p.kind=="stop"?"Pause · "+lb+(q.c=="food"?foodTxt(q,true):""):p.kind=="nat"?"Faune et flore observée ici":lb;
     rows.push({d:p.d+.01,h:'<div class="tr pt" data-i="'+i+'"><span class="tm">'+hh(p.d)+'</span><span class="dot" style="border-color:'+COL[p.kind]+'"></span><div class="nm">'+ic+" "+esc(q.n||lb)+'</div><div class="sub">'+esc(sub)+' · à '+dm(p.d)+'</div></div>'})});
   const end=c.end,endL=end?(end.ln||[]).map(lineOf).filter((l,i,a)=>l.ref&&a.findIndex(x=>x.m==l.m&&x.ref==l.ref)==i).sort((a,b)=>"metro train tram bus".indexOf(a.m)-"metro train tram bus".indexOf(b.m)).slice(0,10):[];
