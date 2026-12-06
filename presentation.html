@@ -99,9 +99,9 @@ footer{padding:30px 0 40px;font-size:14px;color:var(--mut);text-align:center}foo
     <h2>Une nouvelle balade, à chaque fois</h2>
     <p class="intro">Sway retient les rues que tu as vraiment parcourues et t’emmène ailleurs la fois suivante. Tu explores ton quartier petit à petit, sans jamais refaire le même trajet.</p>
     <div class="three">
-      <div class="card"><div class="i">🧭</div><h3>Une balade sur mesure</h3><p>Par durée (15 min à 1 h 30, à 4, 5 ou 6 km/h) ou par distance (1 à 10 km). En boucle, ou jusqu’à la station de ton choix.</p></div>
+      <div class="card"><div class="i">🧭</div><h3>Une balade sur mesure</h3><p>Par durée (15 min à 1 h 30, à 4, 5 ou 6 km/h) ou par distance (1 à 10 km). En boucle, ou jusqu’à la station de ton choix. Au départ de ta position, d’une adresse ou de n’importe quel point de la carte.</p></div>
       <div class="card"><div class="i">✨</div><h3>Des rues inconnues</h3><p>Sway privilégie les rues jamais empruntées, les chemins piétons et les rues calmes, et évite les grands axes.</p></div>
-      <div class="card"><div class="i">⚡</div><h3>Prête tout de suite</h3><p>La balade est préparée à l’avance : elle s’affiche dès que tu la demandes. Les rues de ton quartier sont gardées sur ton téléphone.</p></div>
+      <div class="card"><div class="i">⚡</div><h3>Instantanée, même avec tes filtres</h3><p>Sway lit les rues directement sur la carte et prépare à l’avance les lieux de ton quartier (restaurants, lignes, toilettes…). La balade s’affiche dès que tu la demandes, partout dans le monde, et sans aucune attente en France, en Italie et en Espagne.</p></div>
     </div>
   </div>
 </section>
@@ -147,6 +147,7 @@ footer{padding:30px 0 40px;font-size:14px;color:var(--mut);text-align:center}foo
         <div class="row"><div class="sw"><div class="dot" style="background:#9bc53d"></div></div><div><b>Vert clair : faune et flore observées</b><span>Animaux et plantes observés près de toi par la communauté iNaturalist (plus gros s’ils sont sur ton chemin).</span></div></div>
         <div class="row"><div class="sw"><div class="dot" style="background:#2e7d32"></div></div><div><b>Vert foncé : tes observations</b><span>Ce que tu as signalé toi-même : un cheval, un perroquet, des champignons…</span></div></div>
         <div class="row"><div class="sw"><div class="dot" style="background:#f5b400"></div></div><div><b>Jaune : tes lieux favoris</b><span>Ils restent en jaune, même quand ils sont sur ton chemin.</span></div></div>
+        <div class="row"><div class="sw"><div class="dot" style="background:#2e7d32;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px">🚩</div></div><div><b>Drapeau vert : le départ choisi</b><span>Quand ta balade part d’une adresse ou d’un point de la carte. Ta flèche bleue, elle, montre toujours où tu es.</span></div></div>
       </div>
     </div>
     <div class="gal gal5">
@@ -159,6 +160,23 @@ footer{padding:30px 0 40px;font-size:14px;color:var(--mut);text-align:center}foo
   </div>
 </section>
 
+<section>
+  <div class="wrap feat">
+    <div class="txt">
+      <p class="kick">Nouveau · Le départ</p>
+      <h2>Pars d’où tu veux</h2>
+      <p>Tout en haut des « 🎛 Filtres », choisis d’où part ta balade :</p>
+      <ul>
+        <li><b>🧭 Ma position</b> : ta balade part de là où tu es (c’est le choix habituel).</li>
+        <li><b>🔎 Une adresse</b> : tape une adresse, un lieu ou une gare, puis touche le bon résultat. Pratique pour préparer une balade en vacances ou près de ton travail.</li>
+        <li><b>👆 Sur la carte</b> : touche simplement l’endroit voulu.</li>
+      </ul>
+      <p>Le départ est marqué d’un <b>drapeau vert 🚩</b>, et ta flèche bleue reste sur ta vraie position. Si le départ est loin de toi, touche « Démarrer » : Sway t’indique la distance qui te reste, et <b>la balade démarre toute seule</b> quand tu arrives au drapeau.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/depart.webp" width="780" height="1688" alt="Choisir le départ de la balade : position, adresse ou point sur la carte" loading="lazy"></div><div class="phone"><img src="img/depart-carte.webp" width="780" height="1688" alt="Une balade qui part du drapeau vert" loading="lazy"></div></div>
+  </div>
+</section>
+
 <section class="alt">
   <div class="wrap feat rev">
     <div class="txt">
@@ -166,6 +184,7 @@ footer{padding:30px 0 40px;font-size:14px;color:var(--mut);text-align:center}foo
       <h2>Une balade à ton goût</h2>
       <p>Touche « 🎛 Filtres » pour composer ta balade. Tes choix sont gardés pour la prochaine fois.</p>
       <ul>
+        <li><b>🚩 Le départ</b> : ta position, une adresse ou un point sur la carte (voir ci-dessus).</li>
         <li><b>☕ Des pauses sur le chemin</b> : 📚 lecture (bibliothèque, boîte à livres, parc calme), 🍽 gourmande avec <b>type de cuisine</b> et <b>restriction</b> (halal, végétarien, végan, sans gluten, casher), 🚻 toilettes publiques, 🚰 point d’eau potable.</li>
         <li><b>🔇 Niveau de bruit</b> : « Calme » ou « Très calme » évite les grands axes et les rues passantes, et privilégie les rues piétonnes et résidentielles.</li>
         <li><b>🌳 À l’ombre</b> : rues bordées d’arbres, parcs et passages couverts, idéal en été.</li>
@@ -309,7 +328,7 @@ footer{padding:30px 0 40px;font-size:14px;color:var(--mut);text-align:center}foo
     <p class="kick">En 4 étapes</p>
     <h2>Comment ça marche</h2>
     <div class="steps">
-      <div class="step"><h3>Autorise ta position</h3><p>Sway te localise et charge les rues de ton quartier (une seule fois, ensuite c’est instantané).</p></div>
+      <div class="step"><h3>Autorise ta position</h3><p>Sway te localise et prépare ton quartier en un instant. Tu peux aussi partir d’une adresse ou d’un point de la carte.</p></div>
       <div class="step"><h3>Choisis ta balade</h3><p>Durée ou distance, allure, filtres (fin à une station, pauses, ambiance…), puis « Proposer une balade ».</p></div>
       <div class="step"><h3>Démarre</h3><p>Suis le tracé violet et les indications. Pause quand tu veux.</p></div>
       <div class="step"><h3>Termine ta balade</h3><p>À l’arrivée (au départ ou à ta station), tes nouvelles rues s’ajoutent à ton historique en orange.</p></div>
@@ -341,7 +360,7 @@ footer{padding:30px 0 40px;font-size:14px;color:var(--mut);text-align:center}foo
 <footer>
   <div class="wrap">
     <p><b>Sway</b> · <a href="./">Ouvrir l’application</a> · <a href="confidentialite.html">Règles de confidentialité</a> · Contact : <a href="mailto:amineadmane10@gmail.com">amineadmane10@gmail.com</a></p>
-    <p>Carte et lieux : © contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Fond de carte : OpenFreeMap · Altitude : Terrain Tiles (Mapzen, AWS Open Data) · Faune et flore : <a href="https://www.inaturalist.org">iNaturalist</a> (photos sous licence de leurs auteurs). Images : captures de Sway sur un quartier de démonstration.</p>
+    <p>Carte et lieux : © contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, licence <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a> (catalogue des lieux préparé chaque mois par Sway à partir de ces données) · Fond de carte et plan des rues : OpenFreeMap · Recherche d’adresse : Photon (Komoot), Nominatim · Altitude : Terrain Tiles (Mapzen, AWS Open Data) · Faune et flore : <a href="https://www.inaturalist.org">iNaturalist</a> (photos sous licence de leurs auteurs). Images : captures de Sway sur un quartier de démonstration.</p>
   </div>
 </footer>
 </body>

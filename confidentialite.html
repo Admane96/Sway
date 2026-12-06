@@ -12,7 +12,7 @@ h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}
 </head>
 <body>
 <h1>Règles de confidentialité de Sway</h1>
-<p class="date">Dernière mise à jour : 3 décembre 2026 (fin de balade à une station, ambiance, faune et flore)</p>
+<p class="date">Dernière mise à jour : 6 décembre 2026 (choix du départ, catalogue des lieux hébergé par Sway)</p>
 
 <p>Sway est une application web gratuite qui propose des balades à pied dans des rues que vous n’avez jamais parcourues. Cette page explique quelles données l’application utilise, où elles sont gardées et comment les supprimer.</p>
 
@@ -39,13 +39,14 @@ h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}
 <h2>Services tiers utilisés</h2>
 <p>Pour fonctionner, Sway télécharge des données publiques auprès de services tiers. Comme pour toute page web, ces services reçoivent l’adresse IP de votre appareil et la zone de carte demandée :</p>
 <ul>
-<li><strong>OpenFreeMap</strong> : affichage du fond de carte ;</li>
-<li><strong>Overpass API (OpenStreetMap)</strong> : téléchargement des rues et des lieux autour de vous (lieux culturels, restaurants, toilettes, points d’eau, parcs, arrêts et lignes de transport, arbres, cours d’eau) ;</li>
+<li><strong>OpenFreeMap</strong> : affichage du fond de carte, et plan des rues utilisé pour calculer les balades ;</li>
+<li><strong>Catalogue des lieux de Sway (hébergé sur GitHub Pages, comme l’application)</strong> : en France, en Italie et en Espagne, les lieux autour de vous (lieux culturels, restaurants, toilettes, points d’eau, parcs, arrêts et lignes de transport, arbres, cours d’eau) sont lus dans des fichiers préparés chaque mois à partir des données OpenStreetMap. Votre appareil demande seulement les fichiers des zones d’environ 5 km qui entourent votre balade ;</li>
+<li><strong>Overpass API (OpenStreetMap)</strong> : les mêmes lieux, en dehors de ces trois pays ou si le catalogue n’est pas disponible, et les rues en secours ou pour retrouver votre historique. Sway leur envoie alors les limites de la zone autour de votre balade ;</li>
 <li><strong>iNaturalist</strong> : observations publiques de faune et de flore autour de vous, seulement si vous activez le filtre « Faune et flore ». Sway envoie alors à iNaturalist la position approximative de la zone recherchée, sans aucune information sur vous ;</li>
 <li><strong>Photon (Komoot) et Nominatim (OpenStreetMap)</strong> : recherche d’une adresse de départ, seulement quand vous utilisez « Départ : une adresse ». Sway leur envoie le texte recherché et une position approximative pour classer les résultats proches, sans aucune information sur vous ;</li>
 <li><strong>Terrain Tiles (AWS Open Data, données Mapzen)</strong> : altitude des rues, pour afficher le dénivelé et proposer des balades plus plates ;</li>
 <li><strong>jsDelivr</strong> : chargement de la bibliothèque d’affichage de la carte ;</li>
-<li><strong>GitHub Pages</strong> : hébergement de l’application ;</li>
+<li><strong>GitHub Pages</strong> : hébergement de l’application et du catalogue des lieux ;</li>
 <li><strong>Google</strong> : connexion et Google Drive, seulement si vous vous connectez.</li>
 </ul>
 <p>Sway n’utilise aucun cookie publicitaire, aucun outil de mesure d’audience et ne vend aucune donnée.</p>
