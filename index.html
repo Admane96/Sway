@@ -81,6 +81,22 @@ body.walking #go{flex:1;padding:8px}body.walking .row{margin-bottom:0}
 #pickbar{position:fixed;left:12px;right:12px;max-width:520px;margin:auto;top:calc(66px + env(safe-area-inset-top,0px));z-index:9;background:#2e7d32;color:#fff;border-radius:12px;padding:12px 14px;display:none;align-items:center;gap:10px;box-shadow:0 6px 20px #0005;font-size:15px;font-weight:600}
 #pickbar button{margin-left:auto;background:#fff;color:#2e7d32;border:none;font-weight:700;padding:7px 12px}
 body.picking #sheet{opacity:.35;pointer-events:none}
+.det{display:none;background:none;border:none;color:#5b2bd6;font-weight:700;font-size:14px;padding:0 0 8px;cursor:pointer}body.hasroute:not(.walking) .det{display:block}
+body.hasroute:not(.walking) #msg{cursor:pointer}
+/* Détail de la balade (comme un itinéraire Maps) */
+.tsum{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 10px;color:#5d6b80;font-size:13px}.tsum b{display:block;color:#14213d;font-size:18px}
+#tlist{position:relative;margin:4px 0 6px}
+#tlist::before{content:"";position:absolute;left:61px;top:14px;bottom:14px;width:4px;background:#7c4dff;border-radius:2px}
+.tr{position:relative;padding:9px 4px 9px 82px;min-height:24px;border-radius:10px}
+.tr .tm{position:absolute;left:0;width:50px;text-align:right;font-size:13px;font-weight:700;color:#2e7d32;top:11px}
+.tr .dot{position:absolute;left:55px;top:11px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #7c4dff;box-sizing:border-box}
+.tr.big .dot{width:22px;height:22px;left:52px;top:9px;border-width:5px}
+.tr .nm{font-weight:600;color:#14213d;line-height:1.3}.tr.big .nm{font-size:16px;font-weight:700}
+.tr .sub{font-size:12.5px;color:#5d6b80;margin-top:2px;line-height:1.35}
+.tr.st{padding-top:5px;padding-bottom:5px}.tr.st .nm{font-weight:500;font-size:14px;color:#2b3a52}.tr.st .ic{position:absolute;left:24px;top:6px;font-size:14px;opacity:.7}
+.tr.pt{cursor:pointer}.tr.pt:active{background:#f3effe}
+.tr .tln{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.tr .amb{margin-left:6px;font-size:12px}
 </style>
 </head>
 <body>
@@ -108,6 +124,7 @@ body.picking #sheet{opacity:.35;pointer-events:none}
   <p id="street">Localisation en cours…<span id="acc"></span></p>
   <p id="fchips"></p>
   <p id="msg">Autorise la position, ou touche la carte pour choisir ton départ.</p>
+  <button class="det" id="detBtn">🧭 Voir le détail de la balade ›</button>
   <div class="stats"><div><b id="sD">–</b><span>distance</span></div><div><b id="sT">–</b><span>durée</span></div><div><b id="sN">–</b><span>rues nouvelles</span></div><div><b id="sV">–</b><span>dénivelé</span></div></div>
   <div class="row" id="opts">
     <select id="dur"><optgroup label="Par durée"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">1 h 30</option></optgroup><optgroup label="Par distance"><option value="k1">1 km</option><option value="k2">2 km</option><option value="k3">3 km</option><option value="k5">5 km</option><option value="k8">8 km</option><option value="k10">10 km</option></optgroup></select>
@@ -710,7 +727,7 @@ let wl=null;async function wake(on){try{if(on&&navigator.wakeLock)wl=await navig
 document.addEventListener("visibilitychange",()=>{if(walking&&document.visibilityState=="visible")wake(true)});
 const brg=(a,b)=>Math.atan2((b[1]-a[1])*Math.cos(a[0]*.01745),b[0]-a[0])*57.2958;
 function prepRoute(c){c.cum=[0];c.es.forEach((e,i)=>c.cum.push(c.cum[i]+E[e].len));c.total=c.cum[c.cum.length-1];return c}
-function show(c){if(c&&c.gv!=null&&c.gv!=gv)c=null;cur=c?prepRoute(c):null;$("go").disabled=!c;
+function show(c){if(c&&c.gv!=null&&c.gv!=gv)c=null;cur=c?prepRoute(c):null;$("go").disabled=!c;document.body.classList.toggle("hasroute",!!c);
   if(!c){["sD","sT","sN","sV"].forEach(i=>$(i).textContent="–");setSrc("route",EMPTY);refreshPois();return}
   $("sD").textContent=(c.len/1000).toFixed(1)+" km";$("sT").textContent=Math.round(c.len/(+$("pace").value*1000/60))+" min";
   $("sN").textContent=Math.round(c.nw*100)+" %";const up=c.up!=null?c.up:climb(c.ns);$("sV").textContent=up==null?"–":"+"+Math.round(up)+" m";
@@ -729,6 +746,46 @@ function show(c){if(c&&c.gv!=null&&c.gv!=gv)c=null;cur=c?prepRoute(c):null;$("go
   const endT=cur.end?" 🏁 Arrivée : "+kindOf(cur.end.k)[0]+" "+cur.end.n+(linesTxt(cur.end,4)?" ("+linesTxt(cur.end,4)+")":"")+".":"";
   const cp=cur.pois.filter(q=>q.c=="cult"),pl=cp.length?" "+cp.length+" lieu"+(cp.length>1?"x":"")+" culturel"+(cp.length>1?"s":"")+" sur le chemin : "+cp.slice(0,3).map(q=>q.n).join(", ")+(cp.length>3?"…":"."):"";
   msg((c.nw<.7?"Peu de nouveautés ici, essaie un autre quartier. ":"")+(names.length?"Via "+names.slice(0,4).join(", ")+(names.length>4?"…":".")+"":"")+endT+sl+(amb?" "+amb+".":"")+miss+(FL.flat||st.length||cur.end?"":pl))}
+// ---------- Détail de la balade : la feuille de route, étape par étape, avec heures et distances ----------
+function routeDetail(){if(!cur)return;const c=cur,es=c.es,cum=c.cum,v=+$("pace").value*1000/60,t0=Date.now(); // v : mètres par minute
+  const hh=d=>{const t=new Date(t0+d/v*60000);return t.getHours()+":"+String(t.getMinutes()).padStart(2,"0")};
+  const dm=d=>d<1000?Math.round(d/10)*10+" m":(d/1000).toFixed(1).replace(".",",")+" km",mn=d=>{const m=Math.round(d/v);return m<1?"1 min":m+" min"};
+  // rues : on regroupe les tronçons qui se suivent sous le même nom
+  const seg=[];es.forEach((e,i)=>{const x=E[e],nm=x.nm||"";const L=seg[seg.length-1];
+    if(L&&L.nm==nm){L.d1=cum[i+1];L.sh+=(x.sh||0)*x.len;L.wt+=(x.wt||0)*x.len;L.cl+=(x.nz<=1?1:0)*x.len;L.pd+=(x.f<=.8?1:0)*x.len}
+    else seg.push({nm,d0:cum[i],d1:cum[i+1],sh:(x.sh||0)*x.len,wt:(x.wt||0)*x.len,cl:(x.nz<=1?1:0)*x.len,pd:(x.f<=.8?1:0)*x.len})});
+  // petits bouts sans nom (traversées, raccords) : rattachés à la rue précédente
+  for(let i=seg.length-1;i>0;i--){const a=seg[i];if(!a.nm&&a.d1-a.d0<40){const p=seg[i-1];p.d1=a.d1;["sh","wt","cl","pd"].forEach(k=>p[k]+=a[k]);seg.splice(i,1)}}
+  for(let i=seg.length-1;i>0;i--){if(seg[i].nm==seg[i-1].nm){const p=seg[i-1],a=seg[i];p.d1=a.d1;["sh","wt","cl","pd"].forEach(k=>p[k]+=a[k]);seg.splice(i,1)}}
+  // lieux sur le chemin, placés à leur distance depuis le départ
+  const pts=[],first=new Map();es.forEach((e,i)=>{if(!first.has(e))first.set(e,i)});const nIdx=new Map();c.ns.forEach((n,i)=>{if(!nIdx.has(n))nIdx.set(n,i)});
+  (c.stops||[]).forEach(q=>{const i=nIdx.get(q.node);if(i!=null)pts.push({q,d:cum[i],kind:"stop"})});
+  POI_E.forEach((e,i)=>{const q=POIS[i];if(e<0||q.c!="cult"||!first.has(e)||(cur.stopIds&&cur.stopIds.has(q.id)))return;pts.push({q,d:cum[first.get(e)]+E[e].len/2,kind:"cult"})});
+  (cur.natIds?NAT.filter(q=>cur.natIds.has(q.id)):[]).forEach(q=>{const e=nearEdge([q.la,q.lo],35);if(first.has(e))pts.push({q,d:cum[first.get(e)]+E[e].len/2,kind:"nat"})});
+  const seenId=new Set(),P2=pts.filter(p=>!seenId.has(p.q.id)&&seenId.add(p.q.id)).sort((a,b)=>a.d-b.d);
+  const COL={stop:"#ff6a13",cult:"#e0457b",nat:"#9bc53d"},rows=[];
+  const start=startPt?startPt.label.split(",")[0]:((($("street").firstChild&&$("street").firstChild.textContent)||"").trim()||"Ta position");
+  rows.push({d:-1,h:'<div class="tr big"><span class="tm">'+hh(0)+'</span><span class="dot" style="border-color:#2e7d32"></span><div class="nm">'+(startPt?"🚩 ":"📍 ")+esc(start)+'</div><div class="sub">Départ'+(startPt?" (drapeau vert)":"")+'</div></div>'});
+  // entre deux étapes : une seule ligne « à pied », avec la distance, le temps et les 2 ou 3 rues principales (les plus longues, nommées)
+  const stops_=[0,...P2.map(p=>p.d),c.total];
+  for(let k=0;k+1<stops_.length;k++){const a=stops_[k],b=stops_[k+1],L=b-a;if(L<30)continue;const by=new Map();let wt=0,sh=0,cl=0;
+    seg.forEach(g=>{const o=Math.min(b,g.d1)-Math.max(a,g.d0);if(o<=0)return;const r=o/(g.d1-g.d0);if(g.nm)by.set(g.nm,(by.get(g.nm)||0)+o);wt+=g.wt*r;sh+=g.sh*r;cl+=g.cl*r});
+    const main=[...by.entries()].sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]),amb=[FL.wet&&wt/L>.5?"💧":"",FL.shade&&sh/L>.5?"🌳":"",FL.calm&&cl/L>.7?"🔇":""].filter(Boolean).join(" ");
+    rows.push({d:a+.02,h:'<div class="tr st"><span class="ic">🚶</span><div class="nm">À pied · '+mn(L)+' ('+dm(L)+')'+(amb?'<span class="amb">'+amb+'</span>':'')+'</div>'+(main.length?'<div class="sub">par '+main.map(esc).join(", ")+'</div>':'')+'</div>'})}
+  P2.forEach((p,i)=>{const q=p.q,[ic,lb]=kindOf(q.k);let sub=p.kind=="stop"?"Pause · "+lb+(q.c=="food"?foodTxt(q,true):""):p.kind=="nat"?"Faune et flore observée ici":lb;
+    rows.push({d:p.d+.01,h:'<div class="tr pt" data-i="'+i+'"><span class="tm">'+hh(p.d)+'</span><span class="dot" style="border-color:'+COL[p.kind]+'"></span><div class="nm">'+ic+" "+esc(q.n||lb)+'</div><div class="sub">'+esc(sub)+' · à '+dm(p.d)+'</div></div>'})});
+  const end=c.end,endL=end?(end.ln||[]).map(lineOf).filter((l,i,a)=>l.ref&&a.findIndex(x=>x.m==l.m&&x.ref==l.ref)==i).sort((a,b)=>"metro train tram bus".indexOf(a.m)-"metro train tram bus".indexOf(b.m)).slice(0,10):[];
+  rows.push({d:1e9,h:'<div class="tr big'+(end?' pt" data-end="1':'')+'"><span class="tm">'+hh(c.total)+'</span><span class="dot" style="border-color:'+(end?"#10222F":"#2e7d32")+'"></span><div class="nm">'+(end?kindOf(end.k)[0]+" "+esc(end.n):"🔁 Retour au départ")+'</div><div class="sub">Arrivée · '+dm(c.total)+' · '+mn(c.total)+'</div>'+(endL.length?'<div class="tln">'+endL.map(badge).join("")+'</div>':'')+'</div>'});
+  rows.sort((a,b)=>a.d-b.d);
+  const up=c.up!=null?c.up:climb(c.ns),cp=P2.filter(p=>p.kind=="cult").length,sp=P2.filter(p=>p.kind=="stop").length;
+  openPanel("🧭 Détail de la balade",'<div class="tsum"><div><b>'+dm(c.total)+'</b>distance</div><div><b>'+mn(c.total)+'</b>durée</div><div><b>'+Math.round(c.nw*100)+' %</b>rues nouvelles</div>'+(up!=null?'<div><b>+'+Math.round(up)+' m</b>dénivelé</div>':'')+'</div>'+
+    '<p class="empty" style="margin:0 0 6px">Heures estimées pour un départ maintenant, à '+$("pace").value+' km/h'+(sp?", sans compter le temps des pauses":"")+'.'+(cp?" "+cp+" lieu"+(cp>1?"x":"")+" culturel"+(cp>1?"s":"")+" en chemin.":"")+'</p><div id="tlist">'+rows.map(r=>r.h).join("")+'</div>'+
+    '<button class="p" id="detGo" style="width:100%;margin-top:10px">Démarrer la balade</button>');
+  // toucher un lieu : on le montre sur la carte avec sa fiche
+  $("pBody").querySelectorAll(".tr.pt").forEach(el=>el.onclick=()=>{const q=el.dataset.end?end:P2[+el.dataset.i].q;$("panel").style.display="none";
+    map.flyTo({center:[q.lo,q.la],zoom:17,duration:700});setTimeout(()=>{try{openCard(q)}catch(e){}},750)});
+  $("detGo").onclick=()=>{$("panel").style.display="none";$("go").click()}}
+$("detBtn").onclick=routeDetail;$("msg").onclick=()=>{if(cur&&!walking)routeDetail()};
 function drawRoute(){setSrc("route",cur?{type:"Feature",geometry:{type:"LineString",coordinates:cur.ns.map(i=>[P[i][1],P[i][0]])}}:EMPTY)}
 
 // Suivi de la marche : une rue n'est comptée que si tu l'as vraiment longée.
@@ -1136,7 +1193,7 @@ if(DIAGON){$("mDiag").style.display="block";
   const NM={all:"Catalogue du quartier (lieux, restaurants, lignes)",cult:"Lieux culturels",rail:"Lignes métro/tram/train",bus:"Lignes de bus",wc:"Toilettes",water:"Points d’eau",read:"Lecture",trees:"Arbres (ombre)",water2:"Eau (bord de l’eau)"};
   const lab=n=>{const[a,b,c]=n.split(":");return NM[a]||(a=="food"?"Restaurants"+(b?" "+((CUIS[b]||[b])[0]):"")+(c?" "+(DIETL[c]||c):"")+(!b&&!c?" proches":""):n)};
   const draw=()=>{if(!$("panel").style.display||$("panel").style.display=="none"||!$("pTitle").textContent.includes("Diagnostic"))return;
-    const rows=[];CAT.forEach((e,k)=>{const n=k.split("@")[0];rows.push('<div class="li"><span class="e">'+(e.st=="ok"?"✅":e.st=="run"?"⏳":"❌")+'</span><div><b>'+esc(lab(n))+'</b><small>'+(e.st=="ok"?(e.v.pois?e.v.pois.length+" lieux":"")+" · prêt"+(e.src=="sway"?" · fichiers Sway (instantané)":e.src=="osm"?" · serveurs OpenStreetMap":""):e.st=="run"?"en cours depuis "+Math.round((Date.now()-e.t)/1000)+" s":"échec")+'</small></div></div>')});
+    const rows=[];CAT.forEach((e,k)=>{const n=k.split("@")[0];rows.push('<div class="li"><span class="e">'+(e.st=="ok"?"✅":e.st=="run"?"⏳":"❌")+'</span><div><b>'+esc(lab(n))+'</b><small>'+(e.st=="ok"?(n=="trees"?"zones d’ombre chargées":n=="water2"?"zones d’eau chargées":(e.v.pois?e.v.pois.length+" lieux":""))+" · prêt"+(e.src=="sway"?" · fichiers Sway (instantané)":e.src=="osm"?" · serveurs OpenStreetMap":""):e.st=="run"?"en cours depuis "+Math.round((Date.now()-e.t)/1000)+" s":"échec")+'</small></div></div>')});
     $("pBody").innerHTML='<p class="empty">Plan : '+(GSRC=="tiles"?"lu sur la carte ✅":GSRC=="osm"?"méthode de secours (OpenStreetMap)":"pas encore chargé")+(E.length?" · "+E.length+" tronçons":"")+'</p><h3>Catalogue de ce quartier</h3>'+(rows.join("")||'<p class="empty">Rien demandé pour l’instant.</p>')+
       '<h3>Dernières demandes aux serveurs</h3>'+DIAG.slice(0,25).map(d=>'<div class="li"><span class="e">'+(d.st==200?"✅":d.st=="…"?"⏳":"⚠️")+'</span><div><b>'+esc(lab(d.l))+'</b><small>'+esc(d.h)+' · '+esc(String(d.st))+(d.ms!=null?' · '+(d.ms/1000).toFixed(1)+' s':' · '+Math.round((Date.now()-d.t0)/1000)+' s…')+(d.n!=null?' · '+d.n+' éléments':'')+'</small></div></div>').join("")+
       (window._qhtml?window._qhtml():"")+'<p class="empty" style="margin-top:14px">Fais une capture de cet écran si quelque chose est lent : elle montre quel serveur répond mal.</p>';setTimeout(draw,1000)};
