@@ -690,7 +690,7 @@ async function generate(quiet){const g0=gv; // si le plan change pendant le calc
     const sc=-4*Math.abs(len-Lt)/Lt+4*nw+1.5*pk-4*rep-mn+.8*Math.min(1,np/4)-(FL.flat&&up!=null?up/20:0)+amb;
     if(sc>bs){bs=sc;best={es,ns,len,nw,pk,rep,stops,up,end}}
     if(i>=5&&best&&Math.abs(best.len-Lt)/Lt<.12&&best.nw>.85&&best.rep<.1&&!FL.flat&&!FL.calm&&!FL.shade&&!FL.wet)break}
-  best=best||loose;if(gv!=g0)return null;if(best){best.missing=SQ.missing;best.gv=g0}return best}
+  best=best||loose;if(gv!=g0)return null;if(best){best.missing=SQ.missing;best.notes=SQ.notes||[];best.gv=g0}return best}
 
 // ---------- Balade préparée en arrière-plan : affichage instantané au clic ----------
 let ready=null,prepBusy=false,failKey="",prepT=0;
@@ -723,7 +723,7 @@ function show(c){if(c&&c.gv!=null&&c.gv!=gv)c=null;cur=c?prepRoute(c):null;$("go
   const natOn=FL.nature?NAT.filter(q=>{const e=nearEdge([q.la,q.lo],35);return e>=0&&esS.has(e)}):[];
   cur.pois=[...st,...on.map(i=>POIS[i]).filter(q=>!cur.stopIds.has(q.id)),...natOn];cur.natIds=new Set(natOn.map(q=>q.id));cur.seenP=new Set();refreshPois();
   const sl=st.length?" Pauses : "+st.map(q=>kindOf(q.k)[0]+" "+q.n+(q.c=="food"?foodTxt(q,true):"")).join(" · ")+".":"";
-  const miss=(c.missing||[]).length?" ⚠ Introuvable autour de toi : "+c.missing.join(", ")+".":"";
+  const miss=((c.missing||[]).length?" ⚠ Introuvable autour de toi : "+c.missing.join(", ")+".":"")+((c.notes||[]).length?" ℹ "+c.notes.join(" ; ")+".":"");
   const amb=[FL.calm?"🔇 "+Math.round(shareOf(c.es,x=>x.nz<=1?1:0)*100)+" % de rues calmes":"",FL.shade?"🌳 "+Math.round(shareOf(c.es,x=>x.sh||0)*100)+" % à l’ombre":"",
     FL.wet?"💧 "+Math.round(shareOf(c.es,x=>x.wt||0)*100)+" % au bord de l’eau":"",natOn.length?"🦜 "+natOn.length+" observation"+(natOn.length>1?"s":"")+" nature en chemin":""].filter(Boolean).join(" · ");
   const endT=cur.end?" 🏁 Arrivée : "+kindOf(cur.end.k)[0]+" "+cur.end.n+(linesTxt(cur.end,4)?" ("+linesTxt(cur.end,4)+")":"")+".":"";
@@ -959,9 +959,12 @@ function localTransit(){const out={};if(!pos)return out;const R=Math.max(1500,ta
     (q.ln||[]).forEach(l=>{const x=lineOf(l),o=out[x.m];if(!o||!x.ref)return;if(!o.lines.has(x.ref))o.lines.set(x.ref,x);if(x.net)o.nets.add(x.net)})});return out}
 const FCAT={read:["📚","un lieu de lecture",isRead],food:["🍽","un restaurant correspondant",foodOk],wc:["🚻","des toilettes publiques",q=>q.c=="wc"],water:["🚰","un point d’eau",q=>q.c=="water"]};
 // lieux candidats pour chaque pause demandée, à une distance compatible avec la durée de la balade
-function stopsNeeded(p0,Lt){const out=[];out.missing=[];
-  for(const c of ["read","food","wc","water"]){if(!FL[c])continue;const f=FCAT[c][2];
-    const list=POIS.filter(q=>f(q)&&dist(p0,[q.la,q.lo])<Lt*.42).map(q=>{const node=nearNode([q.la,q.lo]);return node>=0&&dist(P[node],[q.la,q.lo])<70?{...q,node,dd:dist(p0,[q.la,q.lo])}:null}).filter(Boolean);
+function stopsNeeded(p0,Lt){const out=[];out.missing=[];out.notes=[];
+  const near=f=>POIS.filter(q=>f(q)&&dist(p0,[q.la,q.lo])<Lt*.42).map(q=>{const node=nearNode([q.la,q.lo]);return node>=0&&dist(P[node],[q.la,q.lo])<70?{...q,node,dd:dist(p0,[q.la,q.lo])}:null}).filter(Boolean);
+  for(const c of ["read","food","wc","water"]){if(!FL[c])continue;let list=near(FCAT[c][2]);
+    // repas : si la cuisine choisie n'existe pas près de la balade, on garde la restriction (halal, végan…) et on élargit la cuisine
+    if(!list.length&&c=="food"&&FL.cu){list=near(q=>q.c=="food"&&(!FL.diet||(q.d||"").split(",").includes(FL.diet)));
+      if(list.length)out.notes.push("pas de cuisine « "+((CUIS[FL.cu]||[FL.cu])[0]).replace(/^\S+\s/,"")+" »"+(FL.diet?" "+(DIETL[FL.diet]||FL.diet).toLowerCase():"")+" près de ta balade : pause dans un restaurant "+(FL.diet?(DIETL[FL.diet]||FL.diet).toLowerCase()+" ":"")+"d’une autre cuisine")}
     if(list.length)out.push({c,list});else out.missing.push(FCAT[c][1])}
   return out}
 function pickStop(list,p0,r){const good=list.filter(q=>q.dd>r*.25&&q.dd<r*1.7),L=good.length?good:list;return L[Math.floor(Math.random()*L.length)]}
